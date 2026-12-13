@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Paramapadham — Ancient 3D Snakes &amp; Ladders</title>
+
+  <script src="https://www.gstatic.com/pillowfort/storage/v1.js" crossorigin="anonymous"></script>
+  <script type="importmap">
+  {"imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+    "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+  }}
+  </script>
+
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #241309;
+      --bg-panel: rgba(43, 22, 11, 0.92);
+      --bg-card: rgba(62, 33, 17, 0.85);
+      --border-gold: rgba(212, 165, 76, 0.42);
+      --border-gold-bright: #f2c96b;
+      --gold: #f0c668;
+      --gold-dim: #c49a52;
+      --cream: #f8ecd5;
+      --cream-muted: #d2bc98;
+      --velvet-accent: #5e248a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 38% 45%, #3d2010 0%, #241309 62%, #150a04 100%);
+      color: var(--cream);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    /* Main Split Layout: 3D Board Viewport + Right Temple Panel */
+    #app-shell {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      grid-template-rows: 52px 1fr;
+      grid-template-columns: 1fr 340px;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    body.title-open #top-bar,
+    body.title-open #side-panel,
+    body.title-open #camera-hint {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Top Bar */
+    #top-bar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      background: linear-gradient(180deg, rgba(32, 16, 8, 0.96) 0%, rgba(36, 19, 9, 0.82) 100%);
+      border-bottom: 1px solid var(--border-gold);
+      z-index: 20;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .brand-title h1 {
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: var(--gold);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+    }
+
+    .brand-subtitle {
+      font-size: 13px;
+      color: var(--cream-muted);
+      letter-spacing: 0.4px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .temple-btn {
+      appearance: none;
+      border: 1px solid var(--border-gold);
+      background: linear-gradient(180deg, #4b2713 0%, #32180b 100%);
+      color: var(--cream);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    .temple-btn:hover {
+      border-color: var(--border-gold-bright);
+      background: linear-gradient(180deg, #5c3118 0%, #3d1f0e 100%);
+      transform: translateY(-1px);
+    }
+
+    .temple-btn:active {
+      transform: translateY(1px);
+    }
+
+    .temple-btn.primary {
+      background: linear-gradient(180deg, #d89b32 0%, #9f6714 100%);
+      border-color: #f9dc8c;
+      color: #1f0e04;
+      text-shadow: 0 1px 0 rgba(255, 240, 200, 0.35);
+    }
+
+    .temple-btn.primary:hover {
+      background: linear-gradient(180deg, #eab046 0%, #b5771b 100%);
+      box-shadow: 0 0 16px rgba(242, 201, 107, 0.4);
+    }
+
+    /* 3D Board Canvas Host */
+    #board-viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #board-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Floating Event Toast over Board (snake/ladder/122 alerts) */
+    #event-banner {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-12px);
+      padding: 8px 20px;
+      border-radius: 999px;
+      background: rgba(28, 13, 6, 0.9);
+      border: 1px solid var(--border-gold-bright);
+      color: var(--gold);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 10;
+      white-space: nowrap;
+    }
+
+    #event-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #event-banner.snake {
+      border-color: #e85c4a;
+      color: #ffb8ac;
+    }
+
+    #event-banner.ladder {
+      border-color: #6ee093;
+      color: #b8ffd0;
+    }
+
+    /* Camera Hint Pill */
+    #camera-hint {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(28, 13, 6, 0.72);
+      border: 1px solid rgba(212, 165, 76, 0.26);
+      color: var(--cream-muted);
+      font-size: 12px;
+      pointer-events: none;
+      z-index: 8;
+    }
+
+    /* Right Panel */
+    #side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px 14px 14px;
+      background: linear-gradient(180deg, rgba(44, 22, 11, 0.94) 0%, rgba(28, 13, 6, 0.96) 100%);
+      border-left: 1px solid var(--border-gold);
+      overflow-y: auto;
+      z-index: 15;
+    }
+
+    /* Player Cards Grid */
+    #players-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .player-card {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid rgba(212, 165, 76, 0.22);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .player-card.active {
+      border-color: var(--border-gold-bright);
+      background: rgba(84, 46, 22, 0.92);
+      box-shadow: 0 0 14px rgba(242, 201, 107, 0.25);
+    }
+
+    .player-card.finished {
+      border-color: #7ee39b;
+      background: rgba(34, 62, 38, 0.75);
+    }
+
+    .coin-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 2px solid #e6be6a;
+      box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.45), 0 2px 5px rgba(0, 0, 0, 0.55);
+    }
+
+    .player-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .player-name-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cream);
+      line-height: 1.2;
+    }
+
+    .ai-tag {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(242, 201, 107, 0.18);
+      border: 1px solid rgba(242, 201, 107, 0.4);
+      color: var(--gold);
+      letter-spacing: 0.4px;
+    }
+
+    .player-pos {
+      font-size: 12.5px;
+      color: var(--cream-muted);
+      line-height: 1.25;
+      margin-top: 2px;
+    }
+
+    /* Roll History Box */
+    #rolls-box {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(34, 17, 8, 0.78);
+      border: 1px solid rgba(212, 165, 76, 0.26);
+      min-height: 70px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .rolls-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--cream-muted);
+    }
+
+    #roll-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 30px;
+      align-items: center;
+    }
+
+    .roll-chip {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 7px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 700;
+      background: linear-gradient(180deg, #f3d796 0%, #c89138 100%);
+      color: #241104;
+      border: 1px solid #fff0c2;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    .roll-chip.bonus {
+      box-shadow: 0 0 10px rgba(247, 212, 114, 0.65);
+    }
+
+    .roll-chip.unused {
+      opacity: 0.55;
+      background: linear-gradient(180deg, #917456 0%, #634932 100%);
+      color: #f4e6d0;
+      border-color: rgba(255, 232, 188, 0.35);
+    }
+
+    /* Velvet-Lined 3D Brass Dice Tray */
+    #dice-tray-wrap {
+      position: relative;
+      width: 100%;
+      height: 156px;
+      border-radius: 14px;
+      border: 2px solid var(--border-gold-bright);
+      background: radial-gradient(ellipse at 50% 45%, var(--velvet-accent) 0%, #1d0c2e 100%);
+      box-shadow:
+        inset 0 0 26px rgba(0, 0, 0, 0.72),
+        inset 0 0 8px rgba(255, 255, 255, 0.25),
+        0 6px 18px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    #dice-tray-wrap:hover:not(.disabled) {
+      box-shadow:
+        inset 0 0 22px rgba(0, 0, 0, 0.62),
+        inset 0 0 12px rgba(255, 240, 200, 0.32),
+        0 0 20px rgba(242, 201, 107, 0.32);
+    }
+
+    #dice-tray-wrap:active:not(.disabled) {
+      transform: scale(0.99);
+    }
+
+    #dice-tray-wrap.disabled {
+      cursor: default;
+      opacity: 0.88;
+    }
+
+    #dice-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #dice-total-badge {
+      position: absolute;
+      top: 8px;
+      right: 12px;
+      font-size: 26px;
+      font-weight: 700;
+      color: #ffe9a8;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+    }
+
+    #dice-prompt {
+      position: absolute;
+      bottom: 8px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff6e0;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+      pointer-events: none;
+      letter-spacing: 0.3px;
+    }
+
+    /* Active Turn Status Card */
+    #turn-status-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: rgba(54, 28, 14, 0.85);
+      border: 1px solid var(--border-gold);
+    }
+
+    #turn-swatch {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid var(--border-gold-bright);
+      box-shadow: inset 0 4px 6px rgba(255, 255, 255, 0.5), 0 3px 8px rgba(0, 0, 0, 0.55);
+      flex-shrink: 0;
+    }
+
+    #turn-player-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--gold);
+      line-height: 1.2;
+    }
+
+    #turn-detail {
+      font-size: 13.5px;
+      color: var(--cream);
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+
+    /* Quick Legend Footer in Side Panel */
+    .quick-rule-note {
+      margin-top: auto;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(26, 13, 6, 0.65);
+      border: 1px solid rgba(212, 165, 76, 0.18);
+      font-size: 12.5px;
+      color: var(--cream-muted);
+      line-height: 1.45;
+    }
+
+    .quick-rule-note strong {
+      color: var(--gold);
+    }
+
+    /* Modal Overlays (Title / Setup, Rules, Victory) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 7, 3, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 50;
+      transition: opacity 0.22s ease;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .temple-modal {
+      width: min(520px, 100%);
+      max-height: 90dvh;
+      overflow-y: auto;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #3b1e0f 0%, #241107 100%);
+      border: 2px solid var(--border-gold-bright);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.8), inset 0 0 24px rgba(242, 201, 107, 0.1);
+      padding: 22px 24px;
+      color: var(--cream);
+    }
+
+    .modal-eyebrow {
+      text-align: center;
+      font-size: 12px;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      color: var(--gold-dim);
+      margin-bottom: 4px;
+    }
+
+    .modal-title {
+      text-align: center;
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 1px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+      margin-bottom: 6px;
+    }
+
+    .modal-desc {
+      text-align: center;
+      font-size: 14.5px;
+      color: var(--cream-muted);
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+
+    .count-selector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .count-pill {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border-gold);
+      background: rgba(66, 35, 17, 0.8);
+      color: var(--cream);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .count-pill.selected {
+      background: linear-gradient(180deg, #e0a53a 0%, #a56c16 100%);
+      border-color: #fff0be;
+      color: #1f0d03;
+      box-shadow: 0 0 14px rgba(242, 201, 107, 0.45);
+    }
+
+    .setup-players-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .setup-slot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(58, 30, 14, 0.75);
+      border: 1px solid rgba(212, 165, 76, 0.28);
+    }
+
+    .setup-slot-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+
+    .role-toggle {
+      appearance: none;
+      border: 1px solid var(--border-gold);
+      background: rgba(34, 17, 8, 0.88);
+      color: var(--gold);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      min-height: 32px;
+    }
+
+    .role-toggle.ai {
+      background: rgba(94, 53, 18, 0.9);
+      color: #ffe7a8;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .modal-footer .temple-btn {
+      min-width: 140px;
+      min-height: 44px;
+      font-size: 16px;
+    }
+
+    /* Rules Modal Content */
+    .rules-list {
+      list-style: disc;
+      padding-left: 20px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--cream);
+      margin-bottom: 14px;
+    }
+
+    .rules-list li {
+      margin-bottom: 6px;
+    }
+
+    .rules-list strong {
+      color: var(--gold);
+    }
+
+    .mapping-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(24, 12, 5, 0.65);
+      border: 1px solid rgba(212, 165, 76, 0.22);
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .rules-section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold);
+      margin: 10px 0 6px;
+    }
+
+    /* Narrower Editor Pane (~820px) & Phone Landscape (844x390) */
+    @media (max-width: 920px) {
+      #app-shell {
+        grid-template-rows: 46px 1fr;
+        grid-template-columns: 1fr 272px;
+      }
+      .brand-subtitle {
+        display: none;
+      }
+      .brand-title h1 {
+        font-size: 19px;
+      }
+      #side-panel {
+        padding: 8px 10px;
+        gap: 8px;
+      }
+      #dice-tray-wrap {
+        height: 122px;
+      }
+      .quick-rule-note {
+        display: none;
+      }
+      .player-card {
+        padding: 6px 8px;
+      }
+      .player-name-row {
+        font-size: 13px;
+      }
+      .player-pos {
+        font-size: 11.5px;
+      }
+      #rolls-box {
+        min-height: 54px;
+        padding: 6px 9px;
+      }
+      #turn-status-card {
+        padding: 8px 10px;
+      }
+      #turn-player-title {
+        font-size: 15px;
+      }
+      #turn-detail {
+        font-size: 12.5px;
+      }
+      #camera-hint {
+        display: none;
+      }
+    }
+
+    /* Portrait Phone Fallback */
+    @media (max-width: 640px) and (orientation: portrait) {
+      #app-shell {
+        grid-template-rows: 48px 1fr auto;
+        grid-template-columns: 1fr;
+      }
+      #side-panel {
+        border-left: none;
+        border-top: 1px solid var(--border-gold);
+        max-height: 44dvh;
+      }
+      #dice-tray-wrap {
+        height: 112px;
+      }
+    }
+  </style>
+</head>
+<body class="title-open">
+  <div id="app-shell">
+    <!-- Top Temple Header -->
+    <header id="top-bar">
+      <div class="brand-title">
+        <h1>PARAMAPADHAM</h1>
+        <span class="brand-subtitle">Ancient 132-Square Sacred Board</span>
+      </div>
+      <div class="top-actions">
+        <button id="btn-reset-view" class="temple-btn" type="button" title="Reset 3D Camera View">Reset View</button>
+        <button id="btn-rules" class="temple-btn" type="button">How to Play</button>
+        <button id="btn-audio" class="temple-btn" type="button" aria-label="Toggle Sound">Sound On</button>
+        <button id="btn-new-game" class="temple-btn primary" type="button">Setup</button>
+      </div>
+    </header>
+
+    <!-- Main 3D Board Viewport -->
+    <main id="board-viewport">
+      <canvas id="board-canvas"></canvas>
+      <div id="event-banner" aria-live="polite"></div>
+      <div id="camera-hint">Drag to orbit • Scroll to zoom • Space to roll</div>
+    </main>
+
+    <!-- Right-Hand Temple Control Panel -->
+    <aside id="side-panel">
+      <div id="players-grid"></div>
+
+      <section id="rolls-box">
+        <div class="rolls-header">
+          <span id="rolls-title">Rolls</span>
+          <span id="rolls-status">Ready</span>
+        </div>
+        <div id="roll-chips"></div>
+      </section>
+
+      <section id="dice-tray-wrap" role="button" tabindex="0" aria-label="Roll brass dhayakattai dice">
+        <canvas id="dice-canvas"></canvas>
+        <div id="dice-total-badge"></div>
+        <div id="dice-prompt">Tap the dice to roll</div>
+      </section>
+
+      <section id="turn-status-card">
+        <div id="turn-swatch"></div>
+        <div>
+          <div id="turn-player-title">Red</div>
+          <div id="turn-detail">Tap dice to roll (needs 1 to enter)</div>
+        </div>
+      </section>
+
+      <div class="quick-rule-note">
+        <strong>Dhayakattai:</strong> Two blanks = <strong>12</strong>. Roll <strong>1, 5, 6, 12</strong> for a bonus roll. Enter on <strong>1</strong>. Land on <strong>122</strong> exactly; from 122–132 only <strong>1s</strong> advance.
+      </div>
+    </aside>
+  </div>
+
+  <!-- Title / Setup Modal -->
+  <div id="setup-modal" class="modal-backdrop">
+    <div class="temple-modal">
+      <div class="modal-eyebrow">Ancient South Indian Board Game</div>
+      <h2 class="modal-title">PARAMAPADHAM</h2>
+      <p class="modal-desc">
+        Roll the twin brass dhayakattai, ascend the sacred ladders, and beware the sculpted serpents on the path to square 132.
+      </p>
+
+      <div class="count-selector" id="player-count-selector"></div>
+      <div class="setup-players-list" id="setup-players-list"></div>
+
+      <div class="modal-footer">
+        <button id="btn-setup-rules" class="temple-btn" type="button">How to Play</button>
+        <button id="btn-start-game" class="temple-btn primary" type="button">Start Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- How to Play Modal -->
+  <div id="rules-modal" class="modal-backdrop hidden">
+    <div class="temple-modal">
+      <h2 class="modal-title" style="font-size: 26px;">How to Play</h2>
+      <ul class="rules-list">
+        <li>Throw the two brass <strong>dhayakattai</strong> and add their dots (0–3 each). <strong>Two blank faces count as 12</strong>.</li>
+        <li><strong>1, 5, 6, or 12</strong> → roll again! <strong>2, 3, or 4</strong> → your turn ends after moving.</li>
+        <li>Your coin enters the board only on a <strong>1</strong> — it moves onto <strong>square 1</strong>. Rolls before that 1 are not used; every roll after it counts.</li>
+        <li>Land on the foot of a <strong>ladder</strong> → climb up its 3D rungs. Land on a <strong>snake's head</strong> → get swallowed and slide down its body to its tail!</li>
+        <li><strong>No cutting</strong> — multiple coins can share the same square.</li>
+        <li>You must land on <strong>122 exactly</strong>. If a roll would take you past 122, the whole round is wasted and your coin returns to where it began the turn.</li>
+        <li><strong>122 to 132:</strong> only <strong>1s</strong> advance (one square each). 5, 6, and 12 grant another roll without moving; 2, 3, 4 end your turn. Once you roll a 1 (or reach 122), the next roll must be another 1 or your turn ends.</li>
+        <li>Reach <strong>132 — Paramapadham</strong> — to win!</li>
+      </ul>
+
+      <div class="rules-section-title">Snakes (Head → Tail)</div>
+      <div class="mapping-grid" id="rules-snakes-grid"></div>
+
+      <div class="rules-section-title">Ladders (Foot → Top)</div>
+      <div class="mapping-grid" id="rules-ladders-grid"></div>
+
+      <div class="modal-footer">
+        <button id="btn-close-rules" class="temple-btn primary" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victory-modal" class="modal-backdrop hidden">
+    <div class="temple-modal">
+      <div class="modal-eyebrow">Ascension Complete</div>
+      <h2 class="modal-title" id="victory-title">Red Wins!</h2>
+      <p class="modal-desc" id="victory-desc">Reached Square 132 — Paramapadham!</p>
+      <div class="modal-footer">
+        <button id="btn-continue-play" class="temple-btn" type="button">Keep Playing</button>
+        <button id="btn-play-again" class="temple-btn primary" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
