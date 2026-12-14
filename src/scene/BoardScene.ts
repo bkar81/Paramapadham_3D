@@ -21,6 +21,8 @@ export class BoardScene {
   private confettiVelocities: THREE.Vector3[] = [];
   private elapsed = 0;
 
+  private followOn = false;
+  private followFocus: THREE.Vector3 | null = null;
   private defaultCamPos = new THREE.Vector3(0, 15.6, 8.8);
   private defaultTarget = new THREE.Vector3(0, 0.2, 0.35);
 
@@ -275,6 +277,40 @@ export class BoardScene {
     this.controls.update();
   }
 
+  /**
+   * Zoom mode (the 2D game's 🔍 button): the camera moves in close and keeps following the coin that
+   * is moving, or the coin whose turn it is. Turning it off goes back to the whole-board view.
+   */
+  public setFollow(on: boolean, focus?: THREE.Vector3): void {
+    this.followOn = on;
+    if (on) {
+      const f = focus ?? this.controls.target.clone();
+      this.followFocus = f.clone();
+      const offset = new THREE.Vector3(0, 7.2, 4.6);
+      this.controls.target.copy(f);
+      this.camera.position.copy(f).add(offset);
+      this.controls.update();
+    } else {
+      this.followFocus = null;
+      this.resetView();
+    }
+  }
+
+  public isFollowing(): boolean {
+    return this.followOn;
+  }
+
+  /** The point the zoomed camera should keep in view. */
+  public setFocus(p: THREE.Vector3): void {
+    if (!this.followOn) return;
+    if (!this.followFocus) this.followFocus = new THREE.Vector3();
+    this.followFocus.set(
+      THREE.MathUtils.clamp(p.x, -5.5, 5.5),
+      THREE.MathUtils.clamp(p.y, 0.0, 1.5),
+      THREE.MathUtils.clamp(p.z, -6.5, 7.8)
+    );
+  }
+
   public resize(): void {
     const parent = this.canvas.parentElement;
     if (!parent) return;
@@ -309,9 +345,17 @@ export class BoardScene {
       }
     }
 
+    // Zoom mode: glide the camera (keeping the player's own angle and distance) towards the coin in focus
+    if (this.followOn && this.followFocus) {
+      const k = 1 - Math.exp(-dt * 3.2);
+      const delta = this.followFocus.clone().sub(this.controls.target).multiplyScalar(k);
+      this.controls.target.add(delta);
+      this.camera.position.add(delta);
+    }
+
     // Clamp OrbitControls target over the board area
     this.controls.target.x = THREE.MathUtils.clamp(this.controls.target.x, -5.5, 5.5);
-    this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -6.5, 6.5);
+    this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -6.5, 7.8);
     this.controls.target.y = THREE.MathUtils.clamp(this.controls.target.y, 0.0, 1.5);
     this.controls.update();
 

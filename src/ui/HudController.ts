@@ -1,316 +1,361 @@
-import { LADDERS, PLAYER_PALETTES, SNAKES } from '../boardData';
-import { PlayerConfig, PlayerState } from '../types';
+import Engine from '../engine.js';
+import { PALETTE_BY_ID, PLAYER_PALETTES } from '../boardData';
+import { safeLoadSetting, safeSaveSetting } from '../platform';
 
-export interface HudCallbacks {
-  onStartGame: (configs: PlayerConfig[]) => void;
-  onRollRequested: () => void;
-  onResetView: () => void;
-  onToggleAudio: () => boolean;
-  onContinuePlaying: () => void;
-  onOpenNewGame: () => void;
-  onUiClick: () => void;
+const E = Engine;
+export const $ = (id: string) => document.getElementById(id) as HTMLElement;
+export const esc = (s: unknown) =>
+  String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+export const ordinal = (n: number) => n + (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n] || 'th');
+
+/** The computer player's icon, the same picture as in the 2D game. */
+export const BOT = '<img class="bot" src="assets/images/robot.svg" alt="computer">';
+
+export const NAMES: Record<string, string> = Object.fromEntries(PLAYER_PALETTES.map((p) => [p.id, p.name]));
+const cssOf = (color: string) => PALETTE_BY_ID.get(color)?.cssColor ?? '#c8a050';
+/** A round jewel swatch for a pawn colour (stands in for the 2D game's coin picture). */
+export const gem = (color: string, cls = 'gem') => `<span class="${cls}" style="--gem:${cssOf(color)}"></span>`;
+
+export interface Seat {
+  color: string;
+  name: string;
+  auto: boolean;
+}
+export interface SetupState {
+  count: number;
+  seats: Seat[];
 }
 
+const SETUP_KEY = 'pp3d_setup';
+const isDefaultName = (n: string) => !n || Object.values(NAMES).includes(n) || ['Gold', 'Purple'].includes(n);
+
 export class HudController {
-  private callbacks: HudCallbacks;
-
-  // Setup state (defaults to 2 players: Red Human vs Blue AI)
-  private selectedCount = 2;
-  private slotIsAI: boolean[] = [false, true, true, true, true, true];
-
-  // DOM refs
-  private playersGrid = document.getElementById('players-grid')!;
-  private rollsTitle = document.getElementById('rolls-title')!;
-  private rollsStatus = document.getElementById('rolls-status')!;
-  private rollChips = document.getElementById('roll-chips')!;
-  private diceTrayWrap = document.getElementById('dice-tray-wrap')!;
-  private diceTotalBadge = document.getElementById('dice-total-badge')!;
-  private dicePrompt = document.getElementById('dice-prompt')!;
-  private turnSwatch = document.getElementById('turn-swatch')!;
-  private turnPlayerTitle = document.getElementById('turn-player-title')!;
-  private turnDetail = document.getElementById('turn-detail')!;
-  private eventBanner = document.getElementById('event-banner')!;
-
-  private setupModal = document.getElementById('setup-modal')!;
-  private countSelector = document.getElementById('player-count-selector')!;
-  private setupPlayersList = document.getElementById('setup-players-list')!;
-  private rulesModal = document.getElementById('rules-modal')!;
-  private victoryModal = document.getElementById('victory-modal')!;
-  private victoryTitle = document.getElementById('victory-title')!;
-  private victoryDesc = document.getElementById('victory-desc')!;
-  private btnContinuePlay = document.getElementById('btn-continue-play')!;
-  private btnAudio = document.getElementById('btn-audio')!;
-
   private bannerTimer: number | null = null;
-  private isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  private toastTimer: number | null = null;
+  public seatsSt: SetupState = this.loadSeats();
 
-  constructor(callbacks: HudCallbacks, initialMuted: boolean) {
-    this.callbacks = callbacks;
-    this.updateAudioButton(initialMuted);
-    this.populateRulesMappings();
-    this.renderSetupControls();
-    this.bindEvents();
-  }
-
-  private bindEvents(): void {
-    document.getElementById('btn-reset-view')?.addEventListener('click', () => {
-      this.callbacks.onUiClick();
-      this.callbacks.onResetView();
-    });
-
-    document.getElementById('btn-rules')?.addEventListener('click', () => {
-      this.callbacks.onUiClick();
-      this.rulesModal.classList.remove('hidden');
-    });
-
-    document.getElementById('btn-setup-rules')?.addEventListener('click', () => {
-      this.callbacks.onUiClick();
-      this.rulesModal.classList.remove('hidden');
-    });
-
-    document.getElementById('btn-close-rules')?.addEventListener('click', () => {
-      this.callbacks.onUiClick();
-      this.rulesModal.classList.add('hidden');
-    });
-
-    this.btnAudio.addEventListener('click', () => {
-      const muted = this.callbacks.onToggleAudio();
-      this.updateAudioButton(muted);
-    });
-
-    document.getElementById('btn-new-game')?.addEventListener('click', () => {
-      this.callbacks.onUiClick();
-      this.callbacks.onOpenNewGame();
-      this.showSetupModal();
-    });
-
-    document.getElementById('btn-start-game')?.addEventListener('click', () => {
-      this.callbacks.onUiClick();
-      this.hideSetupModal();
-      this.callbacks.onStartGame(this.buildSelectedConfigs());
-    });
-
-    document.getElementById('btn-play-again')?.addEventListener('click', () => {
-      this.callbacks.onUiClick();
-      this.victoryModal.classList.add('hidden');
-      this.showSetupModal();
-    });
-
-    this.btnContinuePlay.addEventListener('click', () => {
-      this.callbacks.onUiClick();
-      this.victoryModal.classList.add('hidden');
-      this.callbacks.onContinuePlaying();
-    });
-
-    this.diceTrayWrap.addEventListener('click', () => {
-      this.callbacks.onRollRequested();
-    });
-
-    this.diceTrayWrap.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' || e.code === 'Enter') {
-        e.preventDefault();
-        this.callbacks.onRollRequested();
-      }
+  constructor() {
+    $('slS').innerHTML = Object.entries(E.SNAKES as Record<string, number>)
+      .map(([a, b]) => `<span>🐍 ${a} → ${b}</span>`)
+      .join('');
+    $('slL').innerHTML = Object.entries(E.LADDERS as Record<string, number>)
+      .map(([a, b]) => `<span>🪜 ${a} → ${b}</span>`)
+      .join('');
+    ($('pCount') as HTMLSelectElement).onchange = () => {
+      this.seatsSt.count = +($('pCount') as HTMLSelectElement).value;
+      this.saveSeats();
+      this.drawSeats();
+    };
+    $('pickClose').onclick = () => this.hide('pickO');
+    document.querySelectorAll<HTMLInputElement>('input[name=mode]').forEach((r) => {
+      r.onchange = () =>
+        ['rEach', 'rTotal'].forEach((id) => $(id).classList.toggle('s', ($(id).querySelector('input') as HTMLInputElement).checked));
     });
   }
 
-  public updateAudioButton(muted: boolean): void {
-    this.btnAudio.textContent = muted ? 'Sound Off' : 'Sound On';
+  // ---------------- overlays ----------------
+  public show(id: string): void {
+    $(id).classList.add('show');
+    const card = $(id).querySelector('.temple-modal') as HTMLElement | null;
+    if (card) card.scrollTop = 0;
+  }
+  public hide(id: string): void {
+    $(id).classList.remove('show');
+  }
+  public shown(id: string): boolean {
+    return $(id).classList.contains('show');
+  }
+  public overlayOpen(): boolean {
+    return !!document.querySelector('.overlay.show');
+  }
+  public closeOverlays(): void {
+    document.querySelectorAll('.overlay.show').forEach((o) => o.classList.remove('show'));
   }
 
-  private populateRulesMappings(): void {
-    const snakesEl = document.getElementById('rules-snakes-grid');
-    if (snakesEl) {
-      snakesEl.innerHTML = SNAKES.map(
-        (s) => `<div>🐍 <strong>${s.head}</strong> &rarr; ${s.tail}</div>`
-      ).join('');
-    }
-    const laddersEl = document.getElementById('rules-ladders-grid');
-    if (laddersEl) {
-      laddersEl.innerHTML = LADDERS.map(
-        (l) => `<div>🪜 <strong>${l.foot}</strong> &rarr; ${l.top}</div>`
-      ).join('');
-    }
-  }
-
-  private renderSetupControls(): void {
-    this.countSelector.innerHTML = '';
-    for (let n = 2; n <= 6; n++) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `count-pill ${n === this.selectedCount ? 'selected' : ''}`;
-      btn.textContent = `${n}P`;
-      btn.addEventListener('click', () => {
-        this.callbacks.onUiClick();
-        this.selectedCount = n;
-        this.renderSetupControls();
-      });
-      this.countSelector.appendChild(btn);
-    }
-
-    this.setupPlayersList.innerHTML = '';
-    for (let i = 0; i < this.selectedCount; i++) {
-      const pal = PLAYER_PALETTES[i];
-      const slot = document.createElement('div');
-      slot.className = 'setup-slot';
-
-      const left = document.createElement('div');
-      left.className = 'setup-slot-left';
-
-      const sw = document.createElement('span');
-      sw.className = 'coin-swatch';
-      sw.style.background = pal.cssColor;
-      left.appendChild(sw);
-
-      const lbl = document.createElement('span');
-      lbl.textContent = pal.name;
-      left.appendChild(lbl);
-
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      const isAI = i === 0 ? false : this.slotIsAI[i];
-      toggle.className = `role-toggle ${isAI ? 'ai' : ''}`;
-      toggle.textContent = i === 0 ? 'Human' : isAI ? 'AI Bot' : 'Human';
-      if (i > 0) {
-        toggle.addEventListener('click', () => {
-          this.callbacks.onUiClick();
-          this.slotIsAI[i] = !this.slotIsAI[i];
-          this.renderSetupControls();
-        });
-      }
-
-      slot.appendChild(left);
-      slot.appendChild(toggle);
-      this.setupPlayersList.appendChild(slot);
-    }
-  }
-
-  public buildSelectedConfigs(): PlayerConfig[] {
-    const list: PlayerConfig[] = [];
-    for (let i = 0; i < this.selectedCount; i++) {
-      const pal = PLAYER_PALETTES[i];
-      list.push({
-        id: pal.id,
-        name: pal.name,
-        isAI: i === 0 ? false : this.slotIsAI[i],
-        palette: pal,
-      });
-    }
-    return list;
-  }
-
-  public showSetupModal(): void {
-    document.body.classList.add('title-open');
-    this.setupModal.classList.remove('hidden');
-  }
-
-  public hideSetupModal(): void {
-    document.body.classList.remove('title-open');
-    this.setupModal.classList.add('hidden');
-  }
-
-  public showVictoryModal(winnerName: string, rank: number, canContinue: boolean): void {
-    const ordinal = rank === 1 ? '1st Place' : rank === 2 ? '2nd Place' : `${rank}th Place`;
-    this.victoryTitle.textContent = `${winnerName} Wins!`;
-    this.victoryDesc.textContent = `${winnerName} reached Square 132 — Paramapadham (${ordinal})!`;
-    this.btnContinuePlay.style.display = canContinue ? 'inline-flex' : 'none';
-    this.victoryModal.classList.remove('hidden');
+  public toast(t: string, ms = 2600): void {
+    const el = $('toast');
+    el.textContent = t;
+    el.classList.add('on');
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => el.classList.remove('on'), ms);
   }
 
   public showBanner(text: string, variant: 'default' | 'snake' | 'ladder' = 'default', durationMs = 2600): void {
-    this.eventBanner.textContent = text;
-    this.eventBanner.className = `visible ${variant === 'default' ? '' : variant}`;
-    if (this.bannerTimer !== null) {
-      window.clearTimeout(this.bannerTimer);
-    }
+    const b = $('event-banner');
+    b.textContent = text;
+    b.className = `visible ${variant === 'default' ? '' : variant}`;
+    if (this.bannerTimer !== null) window.clearTimeout(this.bannerTimer);
     this.bannerTimer = window.setTimeout(() => {
-      this.eventBanner.classList.remove('visible');
+      b.classList.remove('visible');
       this.bannerTimer = null;
     }, durationMs);
   }
 
-  public renderHud(
-    players: PlayerState[],
-    activeIndex: number,
-    canHumanRoll: boolean,
-    statusText: string,
-    diceTotal: number | null,
-    rollsStatusText: string
-  ): void {
-    // 1. Player cards
-    this.playersGrid.innerHTML = '';
-    for (const p of players) {
-      const card = document.createElement('div');
-      card.className = 'player-card';
-      if (p.index === activeIndex && p.finishedRank === null) card.classList.add('active');
-      if (p.finishedRank !== null) card.classList.add('finished');
+  public confirmBox(title: string, msg: string, ok = 'OK', cancel: string | null = 'Cancel'): Promise<boolean> {
+    return new Promise((res) => {
+      $('confT').textContent = title;
+      $('confP').textContent = msg;
+      $('confOk').textContent = ok;
+      $('confNo').textContent = cancel || '';
+      $('confNo').style.display = cancel ? '' : 'none';
+      this.show('confO');
+      const done = (v: boolean) => {
+        this.hide('confO');
+        $('confOk').onclick = $('confNo').onclick = null;
+        res(v);
+      };
+      $('confOk').onclick = () => done(true);
+      $('confNo').onclick = () => done(false);
+    });
+  }
 
-      const sw = document.createElement('span');
-      sw.className = 'coin-swatch';
-      sw.style.background = p.config.palette.cssColor;
-      card.appendChild(sw);
+  // ---------------- side panel ----------------
+  /** Draws the player cards, roll strip, dice prompt and turn card from the engine state (as the 2D refresh()). */
+  public render(o: {
+    g: any;
+    disp: number[];
+    busy: boolean;
+    actor: number;
+    canRoll: boolean;
+    cpuRolling: boolean;
+    message: string;
+    rollVal: string;
+  }): void {
+    const { g } = o;
+    const ti = o.busy ? o.actor : g.turn;
+    const p = g.players[ti];
 
-      const meta = document.createElement('div');
-      meta.className = 'player-meta';
+    // player cards
+    const grid = $('players-grid');
+    grid.innerHTML = '';
+    g.players.forEach((q: any, i: number) => {
+      const pos = o.busy ? o.disp[i] : q.pos;
+      const rk = q.rank && !(o.busy && i === ti) ? q.rank : null;
+      const st = rk ? `🏆 ${ordinal(rk)}` : pos === 0 ? '⏳ needs 1' : pos >= E.ZONE ? `${pos} · 1s only` : `Square ${pos}`;
+      const d = document.createElement('div');
+      d.className = 'player-card' + (i === ti && !g.over ? ' active' : '') + (rk ? ' finished' : '');
+      d.innerHTML = `${gem(q.color, 'coin-swatch')}<div class="player-meta"><div class="player-name-row">${q.auto ? BOT : ''}<span class="pname">${esc(q.name)}</span></div><div class="player-pos">${st}</div></div>`;
+      grid.appendChild(d);
+    });
 
-      const nameRow = document.createElement('div');
-      nameRow.className = 'player-name-row';
-      nameRow.textContent = p.config.name;
-      if (p.config.isAI) {
-        const tag = document.createElement('span');
-        tag.className = 'ai-tag';
-        tag.textContent = 'AI';
-        nameRow.appendChild(tag);
-      }
-
-      const pos = document.createElement('div');
-      pos.className = 'player-pos';
-      if (p.finishedRank !== null) {
-        pos.textContent = `🏆 #${p.finishedRank} (132)`;
-      } else if (p.square === 0) {
-        pos.textContent = 'Needs 1';
-      } else {
-        pos.textContent = `Square ${p.square}`;
-      }
-
-      meta.appendChild(nameRow);
-      meta.appendChild(pos);
-      card.appendChild(meta);
-      this.playersGrid.appendChild(card);
-    }
-
-    // 2. Active Player Roll Chips & Velvet Tint
-    const active = players[activeIndex];
-    if (!active) return;
-
-    this.rollsTitle.textContent = `${active.config.name}'s rolls`;
-    this.rollsStatus.textContent = rollsStatusText;
-    this.rollChips.innerHTML = '';
-    for (const r of active.rollsThisTurn) {
-      const chip = document.createElement('span');
-      chip.className = `roll-chip ${r.bonus ? 'bonus' : ''} ${!r.used ? 'unused' : ''}`;
-      chip.textContent = String(r.value);
-      this.rollChips.appendChild(chip);
-    }
-
-    // Velvet accent matches the active player's coin jewel color (like reference!)
-    this.diceTrayWrap.style.setProperty('--velvet-accent', active.config.palette.velvetHex);
-    this.diceTrayWrap.classList.toggle('disabled', !canHumanRoll);
-    this.diceTotalBadge.textContent = diceTotal !== null ? String(diceTotal) : '';
-
-    const rollVerb = this.isCoarsePointer ? 'Tap the dice to roll' : 'Click dice or press Space';
-    if (active.config.isAI) {
-      this.dicePrompt.textContent = `${active.config.name} (AI) is playing...`;
-    } else if (canHumanRoll) {
-      this.dicePrompt.textContent = active.rollsThisTurn.length > 0 ? 'Roll again — tap the dice!' : rollVerb;
+    // roll strip
+    const s = E.strip(g);
+    const chips = $('roll-chips');
+    const notes = $('roll-notes');
+    chips.innerHTML = '';
+    notes.innerHTML = '';
+    if (!s) {
+      $('rolls-title').textContent = 'Rolls';
+      $('rolls-status').textContent = '';
     } else {
-      this.dicePrompt.textContent = rollsStatusText;
+      $('rolls-title').textContent = `${g.players[s.p].name}'s rolls`;
+      $('rolls-status').textContent = s.live ? 'rolling…' : 'turn over';
+      s.rolls.forEach((r: any, k: number) => {
+        if (k) {
+          const sp = document.createElement('span');
+          sp.className = 'roll-sep';
+          sp.textContent = g.mode === 'total' ? '+' : '›';
+          chips.appendChild(sp);
+        }
+        const c = document.createElement('span');
+        c.className = 'roll-chip ' + (s.wasted && r.st !== 'enter' ? 'unused' : r.st) + (k === s.rolls.length - 1 ? ' last' : '');
+        c.textContent = String(r.v);
+        c.title = r.note;
+        chips.appendChild(c);
+      });
+      if (g.mode === 'total' || s.wasted) {
+        const t = document.createElement('span');
+        t.className = 'roll-total' + (s.wasted ? ' bad' : '');
+        t.textContent = s.wasted ? 'Wasted' : 'Total ' + s.total;
+        chips.appendChild(t);
+      }
+      const un = s.rolls.filter((r: any) => r.st === 'unused');
+      let html = '';
+      if (s.rolls.some((r: any) => r.st === 'enter')) html += '1 → entered. ';
+      if (un.length)
+        html += un
+          .map((r: any) => `<span class="${s.wasted && r.note.includes('wasted') ? 'bad' : ''}">${r.v} not used (${esc(r.note)})</span>`)
+          .join(' · ');
+      if (!s.live && g.mode === 'total' && !s.wasted && s.end !== undefined && s.end !== s.start)
+        html += (html ? ' · ' : '') + `${s.start || 'start'} → ${s.end}`;
+      notes.innerHTML = html;
     }
 
-    this.turnSwatch.style.background = active.config.palette.cssColor;
-    this.turnPlayerTitle.textContent = active.config.isAI
-      ? `${active.config.name} (AI)`
-      : active.config.name;
-    this.turnDetail.textContent = statusText;
+    // dice tray
+    const pal = PALETTE_BY_ID.get(p.color);
+    const tray = $('dice-tray-wrap');
+    if (pal) tray.style.setProperty('--velvet-accent', pal.velvetHex);
+    tray.classList.toggle('disabled', !o.canRoll);
+    tray.classList.toggle('ready', o.canRoll);
+    $('dice-total-badge').textContent = o.rollVal;
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    $('dice-prompt').innerHTML = o.canRoll
+      ? g.series
+        ? 'Roll again — tap the dice'
+        : coarse
+        ? 'Tap the dice to roll'
+        : 'Tap the dice or press Space'
+      : o.cpuRolling && !o.busy
+      ? `${BOT}${esc(p.name)} is rolling…`
+      : '';
+
+    // Next button (when auto-pass is off)
+    $('nextBtn').classList.toggle('show', g.phase === 'next' && !o.busy);
+
+    // turn card
+    $('turn-swatch').style.setProperty('--gem', pal?.cssColor ?? '#c8a050');
+    $('turn-player-title').innerHTML = g.over ? 'Game over' : (p.auto ? BOT : '') + esc(p.name);
+    $('turn-detail').textContent = o.message;
+
+    // header + menu labels
+    $('modeBadge').textContent = g.mode === 'each' ? 'Each roll' : 'Final count';
+    $('mAuto').textContent = 'Auto-pass to next player: ' + (g.autoPass ? 'On' : 'Off');
+    $('menuMode').textContent = 'Coins move: ' + (g.mode === 'each' ? 'for each roll' : 'on final count') + ' (locked)';
+  }
+
+  public setTestBadge(n: number): void {
+    const b = $('testBadge');
+    b.textContent = `🧪 ${n}`;
+    b.title = `${n} test dice values left`;
+    b.classList.toggle('on', n > 0);
+  }
+
+  // ---------------- ask / ranks ----------------
+  public showAsk(g: any): void {
+    const left = g.players.filter((q: any) => q.rank == null);
+    const names = left.map((q: any) => q.name).join(', ');
+    if (g.ask === 'last') {
+      $('askT').textContent = '🏁 One player left';
+      $('askP').innerHTML = `Only <b>${esc(left[0].name)}</b> is still playing. Do you want to continue for ${esc(left[0].name)}?`;
+      $('askYes').textContent = 'Yes, continue';
+    } else if (g.ask === 'cpuLast') {
+      $('askT').innerHTML = BOT + 'Only the computer is left';
+      $('askP').innerHTML = `Only the computer player <b>${esc(left[0].name)}</b> is left. Do you want to watch it play to the end?`;
+      $('askYes').textContent = 'Watch it play';
+    } else {
+      $('askT').innerHTML = BOT + 'Only computers are left';
+      $('askP').innerHTML = `All the real players have finished. Only the computer players (<b>${esc(names)}</b>) are left. Do you want to watch the computers play?`;
+      $('askYes').textContent = 'Watch them play';
+    }
+    this.show('askO');
+  }
+
+  public showWin(g: any): void {
+    const r = $('ranks');
+    r.innerHTML = '';
+    [...g.players]
+      .sort((a: any, b: any) => (a.rank || 99) - (b.rank || 99) || b.pos - a.pos)
+      .forEach((q: any) => {
+        r.innerHTML += `<div class="rank"><span class="medal">${
+          q.rank ? ['🥇', '🥈', '🥉', '4️⃣', '5️⃣', '6️⃣', '7️⃣'][q.rank - 1] : '—'
+        }</span>${gem(q.color)} <span class="pname">${q.auto ? BOT : ''}${esc(q.name)}</span><span class="rank-sq">${q.rank ? '' : 'square ' + q.pos}</span></div>`;
+      });
+    this.show('winO');
+  }
+
+  // ---------------- setup: 2–7 players, each with one of the 10 pawns (no two the same) ----------------
+  private loadSeats(): SetupState {
+    let s: SetupState | null = null;
+    try {
+      s = JSON.parse(safeLoadSetting(SETUP_KEY, 'null'));
+    } catch {
+      s = null;
+    }
+    if (!s || !Array.isArray(s.seats) || s.seats.length < 2) s = { count: 4, seats: [] };
+    const COLORS: string[] = E.COLORS;
+    COLORS.forEach((c) => {
+      if (!s!.seats.some((x) => x.color === c)) s!.seats.push({ color: c, name: NAMES[c], auto: false });
+    });
+    const n = Math.min(7, Math.max(2, +s.count || 4));
+    const rest = s.seats.slice(n).sort((x, y) => COLORS.indexOf(x.color) - COLORS.indexOf(y.color));
+    s.seats = s.seats.slice(0, n).concat(rest);
+    const seen = new Set<string>();
+    s.seats.forEach((x) => {
+      if (!COLORS.includes(x.color) || seen.has(x.color))
+        x.color =
+          COLORS.find((c) => !seen.has(c) && !s!.seats.some((y) => y !== x && y.color === c)) ||
+          (COLORS.find((c) => !seen.has(c)) as string);
+      seen.add(x.color);
+    });
+    s.count = n;
+    return s;
+  }
+  private saveSeats(): void {
+    safeSaveSetting(SETUP_KEY, JSON.stringify(this.seatsSt));
+  }
+
+  public openSetup(hasSave: boolean): void {
+    this.seatsSt = this.loadSeats();
+    ($('pCount') as HTMLSelectElement).value = String(this.seatsSt.count);
+    this.drawSeats();
+    $('resumeBtn').style.display = hasSave ? '' : 'none';
+    this.closeOverlays();
+    this.show('setup');
+  }
+
+  private drawSeats(): void {
+    const box = $('seats');
+    box.innerHTML = '';
+    this.seatsSt.seats.slice(0, this.seatsSt.count).forEach((st, k) => {
+      const d = document.createElement('div');
+      d.className = 'seat';
+      d.innerHTML = `<button type="button" class="pick" title="Change pawn">${gem(st.color)}</button><input type="text" maxlength="14" value="${esc(
+        st.name
+      )}" aria-label="Player ${k + 1} name"><label class="auto" title="Computer player"><input type="checkbox" ${st.auto ? 'checked' : ''} aria-label="Computer player"></label>`;
+      (d.querySelector('.pick') as HTMLElement).onclick = () => this.openPicker(k);
+      (d.querySelector('input[type=text]') as HTMLInputElement).oninput = (ev) => {
+        st.name = (ev.target as HTMLInputElement).value;
+        this.saveSeats();
+      };
+      (d.querySelector('input[type=checkbox]') as HTMLInputElement).onchange = (ev) => {
+        st.auto = (ev.target as HTMLInputElement).checked;
+        this.saveSeats();
+      };
+      box.appendChild(d);
+    });
+  }
+
+  private openPicker(k: number): void {
+    const grid = $('pgrid');
+    grid.innerHTML = '';
+    const S = this.seatsSt;
+    const used = S.seats.slice(0, S.count).map((s, i) => (i === k ? null : s.color));
+    (E.COLORS as string[]).forEach((c) => {
+      const owner = used.indexOf(c);
+      const o = document.createElement('div');
+      o.className = 'popt' + (S.seats[k].color === c ? ' sel' : '') + (owner >= 0 ? ' taken' : '');
+      o.innerHTML = `${gem(c)}<span>${NAMES[c]}</span>${owner >= 0 ? `<small>${esc(S.seats[owner].name || NAMES[c])}</small>` : ''}`;
+      if (owner < 0)
+        o.onclick = () => {
+          const st = S.seats[k];
+          const hidden = S.seats.findIndex((s, i) => i >= S.count && s.color === c);
+          if (hidden >= 0) S.seats[hidden].color = st.color; // keep every colour unique
+          if (isDefaultName(st.name) || st.name === NAMES[st.color]) st.name = NAMES[c];
+          if (hidden >= 0 && isDefaultName(S.seats[hidden].name)) S.seats[hidden].name = NAMES[S.seats[hidden].color];
+          st.color = c;
+          this.saveSeats();
+          this.drawSeats();
+          this.hide('pickO');
+        };
+      grid.appendChild(o);
+    });
+    this.show('pickO');
+  }
+
+  /** The players and options chosen on the setup screen. */
+  public chosen(): { seats: Seat[]; mode: 'each' | 'total'; autoPass: boolean; record: boolean } {
+    this.saveSeats();
+    const seats = this.seatsSt.seats.slice(0, this.seatsSt.count).map((s) => ({
+      name: (s.name || '').trim() || NAMES[s.color],
+      color: s.color,
+      auto: !!s.auto,
+    }));
+    const mode = (document.querySelector('input[name=mode]:checked') as HTMLInputElement).value === 'total' ? 'total' : 'each';
+    return {
+      seats,
+      mode,
+      autoPass: ($('autoPassNew') as HTMLInputElement).checked,
+      record: ($('recNew') as HTMLInputElement).checked,
+    };
   }
 }

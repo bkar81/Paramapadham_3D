@@ -722,21 +722,131 @@
         height: 112px;
       }
     }
+
+    /* ===================== Screens and controls added from the 2D game ===================== */
+    .top-actions .iconbtn {
+      appearance: none; border: 1px solid var(--border-gold); background: linear-gradient(180deg, #4b2713 0%, #32180b 100%);
+      color: var(--cream); width: 38px; height: 36px; border-radius: 10px; font-size: 18px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.45);
+    }
+    .top-actions .iconbtn.on { border-color: var(--border-gold-bright); box-shadow: 0 0 12px rgba(242,201,107,.45); }
+    .badge { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; color: var(--gold);
+      border: 1px solid var(--border-gold); background: rgba(34,17,8,.85); white-space: nowrap; }
+    #recDot { display: none; font-size: 12px; font-weight: 800; color: #ff6b5e; letter-spacing: .5px; animation: recblink 1.2s infinite; }
+    #recDot.on { display: inline; }
+    @keyframes recblink { 50% { opacity: .35; } }
+    .testbadge { display: none; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #2d4f73; color: #e6f3ff; }
+    .testbadge.on { display: inline; }
+
+    img.bot { width: 1.25em; height: 1.25em; vertical-align: -0.28em; margin-right: 3px; }
+    .gem, .coin-swatch {
+      display: inline-block; flex-shrink: 0; border-radius: 50%;
+      background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.85) 0 8%, var(--gem) 34%, color-mix(in srgb, var(--gem) 60%, #000) 100%);
+      border: 2px solid #e6be6a; box-shadow: inset 0 -3px 5px rgba(0,0,0,.35), 0 2px 5px rgba(0,0,0,.55);
+    }
+    .gem { width: 30px; height: 30px; }
+    .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #turn-swatch {
+      background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.85) 0 8%, var(--gem, #c8a050) 34%, color-mix(in srgb, var(--gem, #c8a050) 60%, #000) 100%);
+    }
+
+    .roll-chip.used { }
+    .roll-chip.enter { background: linear-gradient(180deg, #9ff0b8 0%, #2f9c58 100%); color: #072810; }
+    .roll-chip.last { outline: 2px solid #fff3c4; outline-offset: 1px; }
+    .roll-sep { color: var(--gold-dim); font-weight: 700; }
+    .roll-total { margin-left: 4px; font-size: 13px; font-weight: 700; padding: 3px 8px; border-radius: 7px;
+      background: rgba(242,201,107,.16); border: 1px solid rgba(242,201,107,.4); color: var(--gold); }
+    .roll-total.bad { color: #ffb8ac; border-color: #e85c4a; background: rgba(232,92,74,.15); }
+    #roll-notes { font-size: 12px; color: var(--cream-muted); line-height: 1.35; }
+    #roll-notes .bad { color: #ffb8ac; }
+
+    #dice-tray-wrap.ready { border-color: #ffe08a; animation: trayglow 1.6s ease-in-out infinite; }
+    @keyframes trayglow { 50% { box-shadow: inset 0 0 26px rgba(0,0,0,.72), 0 0 22px rgba(255,214,110,.55); } }
+    #dice-prompt img.bot { width: 18px; height: 18px; }
+
+    #nextBtn { display: none; }
+    #nextBtn.show { display: flex; width: 100%; min-height: 44px; font-size: 17px; }
+
+    /* overlays (2D screens in the temple style) */
+    .overlay { display: none !important; }
+    .overlay.show { display: flex !important; }
+    .temple-modal h2 { text-align: center; font-size: 26px; color: var(--gold); margin-bottom: 8px; }
+    .temple-modal h3 { font-size: 16px; color: var(--gold); margin: 12px 0 4px; }
+    .temple-modal p { font-size: 14px; line-height: 1.5; margin: 6px 0; }
+    .temple-modal p.src { font-size: 12px; color: var(--cream-muted); }
+    .cbtn { display: block; width: 100%; margin: 8px 0 0; min-height: 44px; font-size: 16px; }
+    .cbtn.alt { background: linear-gradient(180deg, #4b2713 0%, #32180b 100%); color: var(--cream); border-color: var(--border-gold); text-shadow: none; }
+    .cbtn.green { background: linear-gradient(180deg, #4fbf74 0%, #23763f 100%); border-color: #b8ffd0; color: #04160a; }
+    .countrow { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; margin: 4px 0; }
+    .countrow select { font-family: inherit; font-size: 16px; font-weight: 700; padding: 4px 10px; border-radius: 8px;
+      background: #32180b; color: var(--cream); border: 1px solid var(--border-gold); }
+    .setup-hint { text-align: center; font-size: 13px !important; color: var(--cream-muted); }
+    .seathead { display: flex; justify-content: flex-end; padding: 0 12px 0 0; }
+    #seats { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+    .seat { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px;
+      background: rgba(58,30,14,.75); border: 1px solid rgba(212,165,76,.28); }
+    .seat .pick { appearance: none; background: none; border: none; cursor: pointer; padding: 0; display: flex; }
+    .seat input[type=text] { flex: 1; min-width: 0; font-family: inherit; font-size: 16px; font-weight: 700; padding: 6px 10px;
+      border-radius: 8px; background: #241107; color: var(--cream); border: 1px solid rgba(212,165,76,.35); user-select: text; }
+    .seat .auto input { width: 22px; height: 22px; accent-color: #d89b32; cursor: pointer; }
+    label.radio { display: flex; gap: 10px; align-items: flex-start; padding: 9px 11px; margin: 6px 0; border-radius: 10px; cursor: pointer;
+      background: rgba(58,30,14,.6); border: 1px solid rgba(212,165,76,.22); }
+    label.radio.s { border-color: var(--border-gold-bright); background: rgba(94,53,18,.75); }
+    label.radio input { margin-top: 4px; accent-color: #d89b32; }
+    label.radio b { display: block; color: var(--gold); }
+    label.radio small { display: block; font-size: 12.5px; color: var(--cream-muted); line-height: 1.35; }
+    .lock { font-size: 12.5px; color: var(--cream-muted); text-align: center; margin: 2px 0 8px; }
+    label.chk { display: flex; align-items: center; gap: 8px; font-size: 14.5px; margin: 6px 2px; cursor: pointer; }
+    label.chk input { width: 18px; height: 18px; accent-color: #d89b32; }
+    .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 8px 0; }
+    .popt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 10px; cursor: pointer;
+      background: rgba(58,30,14,.75); border: 1px solid rgba(212,165,76,.28); font-weight: 700; font-size: 14px; }
+    .popt .gem { width: 40px; height: 40px; }
+    .popt.sel { border-color: var(--border-gold-bright); box-shadow: 0 0 12px rgba(242,201,107,.35); }
+    .popt.taken { opacity: .45; cursor: default; }
+    .popt small { font-size: 11px; color: var(--cream-muted); font-weight: 400; }
+    .sl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; padding: 10px 12px; border-radius: 10px;
+      background: rgba(24,12,5,.65); border: 1px solid rgba(212,165,76,.22); font-size: 13.5px; }
+    .rank { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border-radius: 10px; font-weight: 700;
+      background: rgba(58,30,14,.75); border: 1px solid rgba(212,165,76,.28); }
+    .rank .medal { font-size: 22px; width: 30px; text-align: center; }
+    .rank .rank-sq { margin-left: auto; font-size: 13px; color: var(--cream-muted); font-weight: 400; }
+    #byeO { flex-direction: column; text-align: center; color: #ffe4ad; cursor: pointer; }
+    #shield { position: fixed; inset: 0; z-index: 40; display: none; }
+    #shield.on { display: block; }
+    #rbar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 45; display: none; align-items: center; gap: 12px;
+      padding: 8px 14px; border-radius: 999px; background: rgba(28,13,6,.94); border: 1px solid var(--border-gold-bright); color: #ffe4ad; font-weight: 700; }
+    #rbar.on { display: flex; }
+    #rbar .rbtns { display: flex; gap: 8px; }
+    #rbar button { appearance: none; border: 1px solid var(--border-gold); background: #4b2713; color: #fff; border-radius: 999px;
+      min-height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-family: inherit; font-weight: 700; cursor: pointer; }
+    #toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 70; display: none; max-width: 90vw; text-align: center;
+      padding: 10px 18px; border-radius: 12px; background: rgba(28,13,6,.95); border: 1px solid var(--border-gold-bright); color: var(--gold);
+      font-weight: 700; box-shadow: 0 6px 22px rgba(0,0,0,.65); }
+    #toast.on { display: block; }
+    #confP { white-space: pre-line; text-align: left; }
+    body.replaying #dice-tray-wrap { pointer-events: none; }
+    @media (max-width: 920px) {
+      .badge { display: none; }
+      .top-actions .temple-btn { padding: 4px 9px; font-size: 13px; }
+    }
   </style>
 </head>
-<body class="title-open">
+<body>
   <div id="app-shell">
     <!-- Top Temple Header -->
     <header id="top-bar">
       <div class="brand-title">
         <h1>PARAMAPADHAM</h1>
-        <span class="brand-subtitle">Ancient 132-Square Sacred Board</span>
+        <span class="brand-subtitle">பரமபதம் · 132-square sacred board</span>
       </div>
       <div class="top-actions">
-        <button id="btn-reset-view" class="temple-btn" type="button" title="Reset 3D Camera View">Reset View</button>
-        <button id="btn-rules" class="temple-btn" type="button">How to Play</button>
-        <button id="btn-audio" class="temple-btn" type="button" aria-label="Toggle Sound">Sound On</button>
-        <button id="btn-new-game" class="temple-btn primary" type="button">Setup</button>
+        <span id="recDot">● REC</span><span class="testbadge" id="testBadge"></span>
+        <span class="badge" id="modeBadge"></span>
+        <button id="btn-reset-view" class="temple-btn" type="button" title="Reset 3D camera view">Reset View</button>
+        <button class="iconbtn" id="zoomBtn" type="button" title="Zoom in and follow the coins">🔍</button>
+        <button class="iconbtn" id="soundBtn" type="button" title="Sound">🔊</button>
+        <button class="iconbtn" id="menuBtn" type="button" title="Menu">☰</button>
       </div>
     </header>
 
@@ -754,89 +864,183 @@
       <section id="rolls-box">
         <div class="rolls-header">
           <span id="rolls-title">Rolls</span>
-          <span id="rolls-status">Ready</span>
+          <span id="rolls-status"></span>
         </div>
         <div id="roll-chips"></div>
+        <div id="roll-notes"></div>
       </section>
 
-      <section id="dice-tray-wrap" role="button" tabindex="0" aria-label="Roll brass dhayakattai dice">
+      <section id="dice-tray-wrap" role="button" tabindex="0" aria-label="Roll the brass dhayakattai">
         <canvas id="dice-canvas"></canvas>
         <div id="dice-total-badge"></div>
-        <div id="dice-prompt">Tap the dice to roll</div>
+        <div id="dice-prompt"></div>
       </section>
+      <button id="nextBtn" class="temple-btn primary" type="button">Next ➜</button>
 
       <section id="turn-status-card">
         <div id="turn-swatch"></div>
         <div>
-          <div id="turn-player-title">Red</div>
-          <div id="turn-detail">Tap dice to roll (needs 1 to enter)</div>
+          <div id="turn-player-title">பரமபதம்</div>
+          <div id="turn-detail"></div>
         </div>
       </section>
 
       <div class="quick-rule-note">
-        <strong>Dhayakattai:</strong> Two blanks = <strong>12</strong>. Roll <strong>1, 5, 6, 12</strong> for a bonus roll. Enter on <strong>1</strong>. Land on <strong>122</strong> exactly; from 122–132 only <strong>1s</strong> advance.
+        <strong>Dhayakattai:</strong> two blanks = <strong>12</strong>. <strong>1, 5, 6, 12</strong> roll again. Enter on a <strong>1</strong>. Land on <strong>122</strong> exactly; from 122 to 132 only <strong>1s</strong> move.
       </div>
     </aside>
   </div>
 
-  <!-- Title / Setup Modal -->
-  <div id="setup-modal" class="modal-backdrop">
-    <div class="temple-modal">
-      <div class="modal-eyebrow">Ancient South Indian Board Game</div>
-      <h2 class="modal-title">PARAMAPADHAM</h2>
-      <p class="modal-desc">
-        Roll the twin brass dhayakattai, ascend the sacred ladders, and beware the sculpted serpents on the path to square 132.
-      </p>
+  <!-- Setup -->
+  <div class="overlay modal-backdrop" id="setup"><div class="temple-modal">
+    <div class="modal-eyebrow">Ancient South Indian Board Game</div>
+    <h2 class="modal-title">பரமபதம் · Paramapadham</h2>
+    <label class="countrow">Number of players
+      <select id="pCount"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option></select></label>
+    <p class="setup-hint">Tap a pawn to change it · tick <img class="bot" src="assets/images/robot.svg" alt="computer"> for a computer player</p>
+    <div class="seathead"><img class="bot" src="assets/images/robot.svg" alt="computer"></div>
+    <div id="seats"></div>
+    <h3>How coins move</h3>
+    <label class="radio s" id="rEach"><input type="radio" name="mode" value="each" checked><div><b>Move for each roll</b><small>The coin moves after every roll, in the order rolled. Snakes and ladders count on every square it lands on.</small></div></label>
+    <label class="radio" id="rTotal"><input type="radio" name="mode" value="total"><div><b>Move on final count</b><small>All the rolls of a turn are added up and the coin moves once. Only the final square counts for snakes and ladders.</small></div></label>
+    <div class="lock">🔒 This can't be changed after the game starts.</div>
+    <label class="chk"><input type="checkbox" id="autoPassNew" checked> Auto-pass to next player</label>
+    <label class="chk"><input type="checkbox" id="recNew" style="accent-color:#b3261e"> ⏺ Record this game from the start</label>
+    <button class="temple-btn primary cbtn" id="startBtn" type="button">Start new game</button>
+    <button class="temple-btn primary cbtn" id="randBtn" type="button">🎲 Start random game</button>
+    <button class="temple-btn cbtn alt" id="resumeBtn" type="button" style="display:none">Continue saved game</button>
+    <button class="temple-btn cbtn alt" id="loadBtn2" type="button">📂 Load saved game</button>
+    <button class="temple-btn cbtn alt" id="playBtn2" type="button">▶ Play a recording</button>
+    <button class="temple-btn cbtn alt" id="rulesBtn2" type="button">How to play</button>
+    <button class="temple-btn cbtn alt" id="phBtn2" type="button">📜 Paramapadham history</button>
+  </div></div>
 
-      <div class="count-selector" id="player-count-selector"></div>
-      <div class="setup-players-list" id="setup-players-list"></div>
+  <!-- Pawn picker -->
+  <div class="overlay modal-backdrop" id="pickO"><div class="temple-modal">
+    <h2>Choose a pawn</h2>
+    <div class="pgrid" id="pgrid"></div>
+    <button class="temple-btn cbtn alt" id="pickClose" type="button">Cancel</button>
+  </div></div>
 
-      <div class="modal-footer">
-        <button id="btn-setup-rules" class="temple-btn" type="button">How to Play</button>
-        <button id="btn-start-game" class="temple-btn primary" type="button">Start Game</button>
-      </div>
-    </div>
+  <!-- Menu -->
+  <div class="overlay modal-backdrop" id="menu"><div class="temple-modal">
+    <h2>பரமபதம்</h2>
+    <p style="text-align:center;margin:0" id="menuMode"></p>
+    <button class="temple-btn cbtn alt" id="mFull" type="button">⛶ Full screen: On</button>
+    <button class="temple-btn cbtn alt" id="mAuto" type="button">Auto-pass to next player: On</button>
+    <button class="temple-btn cbtn alt" id="mSound" type="button">🔊 Sound: On</button>
+    <button class="temple-btn cbtn alt" id="mRules" type="button">How to play</button>
+    <button class="temple-btn cbtn alt" id="mPHist" type="button">📜 Paramapadham history</button>
+    <button class="temple-btn cbtn alt" id="mHist" type="button">📜 Dhayakattai history</button>
+    <button class="temple-btn cbtn alt" id="mSave" type="button">💾 Save game to file</button>
+    <button class="temple-btn cbtn alt" id="mLoad" type="button">📂 Load saved game</button>
+    <button class="temple-btn cbtn alt" id="mRec" type="button">⏺ Start recording</button>
+    <button class="temple-btn cbtn alt" id="mPlay" type="button">▶ Play a recording</button>
+    <button class="temple-btn primary cbtn" id="mNew" type="button">New game</button>
+    <button class="temple-btn cbtn alt" id="mClose" type="button">Close</button>
+  </div></div>
+
+  <!-- How to play -->
+  <div class="overlay modal-backdrop" id="rules"><div class="temple-modal">
+    <h2>How to play</h2>
+    <ul class="rules-list">
+      <li>Throw the two brass dhayakattai and add their dots. Two blank faces count as <strong>12</strong>.</li>
+      <li><strong>1, 5, 6 or 12</strong> → roll again. <strong>2, 3 or 4</strong> → the turn ends.</li>
+      <li>Your coin enters the board only with a <strong>1</strong> (தாயம்) — it goes onto square 1. Rolls before that 1 are not used; every roll after it counts.</li>
+      <li>Land on the foot of a <strong>ladder</strong> → climb up. Land on a <strong>snake's head</strong> → slide down to its tail.</li>
+      <li>No cutting — coins can share a square.</li>
+      <li>You must land on <strong>122 exactly</strong>. If a roll would take you past 122, the <strong>whole round is wasted</strong> and the turn passes at once. In <i>Move for each roll</i> the coin goes back to where it started the round — any ladder or snake taken in that round is cancelled too.</li>
+      <li><strong>122 to 132:</strong> only 1s count, one square each. 5, 6 and 12 give another roll but don't move you; 2, 3, 4 end the turn. Once you roll a 1 (or reach 122), the next roll must be another 1 — anything else ends your turn.</li>
+      <li>Reach <strong>132 — Paramapadham</strong> — to finish. Play goes on for 2nd, 3rd…</li>
+    </ul>
+    <h3>Snakes 🐍</h3>
+    <div class="sl" id="slS"></div>
+    <h3>Ladders 🪜</h3>
+    <div class="sl" id="slL"></div>
+    <button class="temple-btn primary cbtn" id="rulesClose" type="button">Close</button>
+  </div></div>
+
+  <!-- Questions when only one player or only computers are left -->
+  <div class="overlay modal-backdrop" id="askO"><div class="temple-modal" style="text-align:center">
+    <h2 id="askT"></h2>
+    <p id="askP"></p>
+    <button class="temple-btn cbtn green" id="askYes" type="button">Yes</button>
+    <button class="temple-btn cbtn alt" id="askNo" type="button">No, end the game</button>
+  </div></div>
+
+  <!-- Ranks -->
+  <div class="overlay modal-backdrop" id="winO"><div class="temple-modal">
+    <div class="modal-eyebrow">Ascension Complete</div>
+    <h2>🏆 Paramapadham reached!</h2>
+    <div id="ranks"></div>
+    <button class="temple-btn primary cbtn" id="winNew" type="button">New game</button>
+    <button class="temple-btn cbtn alt" id="winClose" type="button">Look at the board</button>
+  </div></div>
+
+  <!-- Phone back button -->
+  <div class="overlay modal-backdrop" id="exitO"><div class="temple-modal">
+    <h2>Leave the game?</h2>
+    <p style="text-align:center">Your game is saved — tap <b>Continue saved game</b> next time to carry on.</p>
+    <button class="temple-btn primary cbtn" id="exStay" type="button">Stay</button>
+    <button class="temple-btn cbtn alt" id="exLeave" type="button">Leave</button>
+  </div></div>
+
+  <div class="overlay modal-backdrop" id="byeO">
+    <div style="font-size:48px">👋</div>
+    <div style="font-size:22px;font-weight:800;margin:8px 0">Game saved</div>
+    <div style="font-size:16px;line-height:1.5">Press your phone's <b>Back</b> button to close.<br>Tap anywhere to keep playing.</div>
   </div>
 
-  <!-- How to Play Modal -->
-  <div id="rules-modal" class="modal-backdrop hidden">
-    <div class="temple-modal">
-      <h2 class="modal-title" style="font-size: 26px;">How to Play</h2>
-      <ul class="rules-list">
-        <li>Throw the two brass <strong>dhayakattai</strong> and add their dots (0–3 each). <strong>Two blank faces count as 12</strong>.</li>
-        <li><strong>1, 5, 6, or 12</strong> → roll again! <strong>2, 3, or 4</strong> → your turn ends after moving.</li>
-        <li>Your coin enters the board only on a <strong>1</strong> — it moves onto <strong>square 1</strong>. Rolls before that 1 are not used; every roll after it counts.</li>
-        <li>Land on the foot of a <strong>ladder</strong> → climb up its 3D rungs. Land on a <strong>snake's head</strong> → get swallowed and slide down its body to its tail!</li>
-        <li><strong>No cutting</strong> — multiple coins can share the same square.</li>
-        <li>You must land on <strong>122 exactly</strong>. If a roll would take you past 122, the whole round is wasted and your coin returns to where it began the turn.</li>
-        <li><strong>122 to 132:</strong> only <strong>1s</strong> advance (one square each). 5, 6, and 12 grant another roll without moving; 2, 3, 4 end your turn. Once you roll a 1 (or reach 122), the next roll must be another 1 or your turn ends.</li>
-        <li>Reach <strong>132 — Paramapadham</strong> — to win!</li>
-      </ul>
+  <!-- Paramapadham history -->
+  <div class="overlay modal-backdrop" id="phist"><div class="temple-modal">
+    <h2>Paramapadham history</h2>
+    <h3>A game of knowledge</h3>
+    <p>Long before it became the children's game "Snakes and Ladders", this was an Indian game with a lesson: life is a climb towards liberation. In the north it was called <b>Gyan Chaupar</b> ("the game of knowledge"), around Maharashtra <b>Mokshapat</b> or <b>Moksha Patam</b>, and in the south <b>Paramapada Sopanam</b> — "the steps to the highest abode". In Tamil homes it is simply <b>பரமபதம் (Paramapadham)</b>.</p>
+    <h3>Who made it?</h3>
+    <p>Nobody knows for certain. One popular account says it began about a thousand years ago with Jain monks, as a way to teach freedom from the bonds of passion. Hindu, Jain, Buddhist and even Sufi versions grew up, each with its own board, its own number of squares (72, 84, 100 or more) and its own placing of snakes and ladders.</p>
+    <h3>Ladders are virtues, snakes are vices</h3>
+    <p>On the old boards each square was named. A <b>ladder</b> started on a virtue — devotion (bhakti), truth, charity, compassion, faith — and lifted you up. A <b>snake</b>'s mouth sat on a vice — anger, greed, pride, lust, theft, bad company — and dragged you down. Many boards had more snakes than ladders, to show how hard the right path is. The dice stood for karma and fate.</p>
+    <h3>Paramapadham and Vaikuntha</h3>
+    <p>The last square is <b>Paramapadham</b> — Vaikuntha, the abode of Vishnu, which is why the top of the board shows Perumal with his consorts. Reaching it means moksha: release from the cycle of birth and death.</p>
+    <h3>Vaikunta Ekadasi</h3>
+    <p>In Tamil Nadu the game is tied to <b>Vaikunta Ekadasi</b> in the month of Margazhi, when the <b>Paramapada Vasal</b> — the gate of heaven — is opened in Vishnu temples such as Srirangam. Families fast and stay awake through the night, and playing Paramapadham with the brass dhayakattai is the traditional way to keep tired eyes open. Paper Paramapadham sheets and dhayakattai are still sold outside temples that day — and whoever wins jokes that God has accepted them for moksham!</p>
+    <h3>To England and back</h3>
+    <p>In the 1800s the game travelled to Victorian England as "Snakes and Ladders", with the Indian virtues and vices swapped for English morals, and later to America as "Chutes and Ladders".</p>
+    <p class="src">Sources: Wikipedia (Gyan chauper, Snakes and ladders, Vaikuntha Ekadashi); Indian Culture portal (Gyan Chaupar); LiveHistory India; Himalayan Academy; Asia Society; Mylapore Times; DT Next.</p>
+    <button class="temple-btn primary cbtn" id="phClose" type="button">Close</button>
+  </div></div>
 
-      <div class="rules-section-title">Snakes (Head → Tail)</div>
-      <div class="mapping-grid" id="rules-snakes-grid"></div>
+  <!-- Dhayakattai history -->
+  <div class="overlay modal-backdrop" id="hist"><div class="temple-modal">
+    <h2>Dhayakattai history</h2>
+    <h3>The dice</h3>
+    <p>Each dhayakattai is a long four-sided bar, usually of brass, with punched ring-and-dot marks for 0, 1, 2 and 3 on its long faces. Families without brass dice threw six cowrie shells instead.</p>
+    <h3>Indus Valley — about 4,500 years ago</h3>
+    <p>Four-sided long dice, alongside cube dice, have been dug up at Indus Valley cities from the middle of the third millennium BCE. Many already carried the same ring-and-dot marks you see on dhayakattai today.</p>
+    <h3>The Rigveda</h3>
+    <p>India's oldest text speaks of dice carved from the wood of the Vibhitaka tree — dice games were part of life even then.</p>
+    <h3>The Mahabharata</h3>
+    <p>The most famous dice game of all: Shakuni, with Duryodhana, persuaded King Dhritarashtra to hold a game of dice, and Yudhishthira lost his kingdom, his brothers and finally himself. A popular legend says Shakuni's dice were magical and always showed the number he called. The scene is carved in stone at the Lepakshi temple.</p>
+    <h3>Keezhadi, Tamil Nadu</h3>
+    <p>In 2022, archaeologists at Keezhadi near Madurai found a small rectangular ivory die — about 4.5 cm long — marked with ring-and-dot signs for one, two, three and four on its four sides. Tamil literature calls such dice <b>pagadaikai</b>. The Keezhadi settlement goes back to around 200 BCE, the Sangam age.</p>
+    <h3>Today</h3>
+    <p>The same four-sided bars are still thrown in Tamil homes on brass, wooden or cloth boards, and the calls — <i>dhayam, eeranju, moovaaru, iru pannandu</i> — are kept alive by memory alone.</p>
+    <p class="src">Sources: Wikipedia (Dayakattai, Long dice, Shakuni); Harappa.com; Keezhadi excavation reports (Deccan Herald, DT Next, Arkeonews).</p>
+    <button class="temple-btn primary cbtn" id="hClose" type="button">Close</button>
+  </div></div>
 
-      <div class="rules-section-title">Ladders (Foot → Top)</div>
-      <div class="mapping-grid" id="rules-ladders-grid"></div>
+  <!-- Confirm box -->
+  <div class="overlay modal-backdrop" id="confO"><div class="temple-modal" style="text-align:center">
+    <h2 id="confT"></h2>
+    <p id="confP"></p>
+    <button class="temple-btn primary cbtn" id="confOk" type="button">OK</button>
+    <button class="temple-btn cbtn alt" id="confNo" type="button">Cancel</button>
+  </div></div>
 
-      <div class="modal-footer">
-        <button id="btn-close-rules" class="temple-btn primary" type="button">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Victory Modal -->
-  <div id="victory-modal" class="modal-backdrop hidden">
-    <div class="temple-modal">
-      <div class="modal-eyebrow">Ascension Complete</div>
-      <h2 class="modal-title" id="victory-title">Red Wins!</h2>
-      <p class="modal-desc" id="victory-desc">Reached Square 132 — Paramapadham!</p>
-      <div class="modal-footer">
-        <button id="btn-continue-play" class="temple-btn" type="button">Keep Playing</button>
-        <button id="btn-play-again" class="temple-btn primary" type="button">Play Again</button>
-      </div>
-    </div>
-  </div>
+  <input type="file" id="fileIn" accept=".json,application/json,text/plain" style="display:none">
+  <div id="shield"></div>
+  <div id="rbar"><span id="rInfo">▶ Replay</span><span class="rbtns"><button id="rPause" type="button" aria-label="Pause"></button><button id="rStop" type="button"><svg viewBox="0 0 20 20" width="14" height="14"><rect x="3" y="3" width="14" height="14" rx="2" fill="#fff"/></svg> Stop</button></span></div>
+  <div id="toast"></div>
 
   <script type="module" src="dist/bundle.js"></script>
 </body>

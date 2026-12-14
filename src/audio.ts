@@ -127,4 +127,58 @@ export class AudioManager {
       // Ignore playback race conditions
     }
   }
+
+  // ---- Synthesised sounds ported from the 2D game ----
+
+  /** The comical "round wasted" sound for kids: a falling slide whistle, two boings and a raspberry (as in 2D). */
+  public playWaste(): void {
+    const a = this.synthCtx();
+    if (!a) return;
+    const t = a.currentTime;
+    {
+      const o = a.createOscillator(), gn = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(1900, t);
+      o.frequency.exponentialRampToValueAtTime(260, t + 0.75);
+      lfo.frequency.value = 9; lg.gain.value = 25; lfo.connect(lg); lg.connect(o.frequency);
+      gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(0.22, t + 0.03); gn.gain.setValueAtTime(0.22, t + 0.6); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+      o.connect(gn); gn.connect(a.destination); o.start(t); o.stop(t + 0.85); lfo.start(t); lfo.stop(t + 0.85);
+    }
+    [0.9, 1.15].forEach((d, i) => {
+      const o = a.createOscillator(), gn = a.createGain(), f = i ? 300 : 380;
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f * 0.6, t + d); o.frequency.exponentialRampToValueAtTime(f * 1.6, t + d + 0.06); o.frequency.exponentialRampToValueAtTime(f * 0.8, t + d + 0.22);
+      gn.gain.setValueAtTime(0.28, t + d); gn.gain.exponentialRampToValueAtTime(0.001, t + d + 0.25);
+      o.connect(gn); gn.connect(a.destination); o.start(t + d); o.stop(t + d + 0.3);
+    });
+    {
+      const d = 1.45, o = a.createOscillator(), lp = a.createBiquadFilter(), gn = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
+      o.type = 'sawtooth'; o.frequency.value = 95; lfo.type = 'square'; lfo.frequency.value = 28; lg.gain.value = 30; lfo.connect(lg); lg.connect(o.frequency);
+      lp.type = 'lowpass'; lp.frequency.value = 900;
+      gn.gain.setValueAtTime(0, t + d); gn.gain.linearRampToValueAtTime(0.2, t + d + 0.03); gn.gain.exponentialRampToValueAtTime(0.001, t + d + 0.5);
+      o.connect(lp); lp.connect(gn); gn.connect(a.destination); o.start(t + d); o.stop(t + d + 0.55); lfo.start(t + d); lfo.stop(t + d + 0.55);
+    }
+  }
+
+  /** A short brass clink when a coin enters the board with a 1 (Dhayam). */
+  public playEnter(): void {
+    const a = this.synthCtx();
+    if (!a) return;
+    const t = a.currentTime;
+    [[0, 1700, 0.9], [0.12, 2300, 0.7]].forEach(([dt, base, amp]) => {
+      const out = a.createGain(); out.gain.value = 0.22 * amp; out.connect(a.destination);
+      [1, 2.41, 3.98, 5.85].forEach((r, i) => {
+        const o = a.createOscillator(), gn = a.createGain(), d = 0.5 - i * 0.08;
+        o.type = 'sine'; o.frequency.value = base * r;
+        gn.gain.setValueAtTime(0, t + dt); gn.gain.linearRampToValueAtTime(1 / (i + 1.2), t + dt + 0.002); gn.gain.exponentialRampToValueAtTime(0.0008, t + dt + d);
+        o.connect(gn); gn.connect(out); o.start(t + dt); o.stop(t + dt + d + 0.05);
+      });
+    });
+  }
+
+  private synthCtx(): AudioContext | null {
+    if (this.muted || !this.unlocked || !this.ctx) return null;
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    return this.ctx;
+  }
 }

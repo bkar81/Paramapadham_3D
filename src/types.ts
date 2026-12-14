@@ -2,6 +2,8 @@ export type ScreenMode = 'title' | 'playing' | 'gameover';
 
 export type TurnPhase =
   | 'idle'
+  | 'next'
+  | 'ask'
   | 'rolling'
   | 'moving'
   | 'climbing'
@@ -26,14 +28,11 @@ export interface PlayerConfig {
   palette: PlayerPalette;
 }
 
+/** What the 3D board shows for one player; the rules state lives in the shared engine (engine.js). */
 export interface PlayerState {
   index: number;
   config: PlayerConfig;
-  square: number; // 0 = off-board waiting for a 1; 1..132 = on board
-  finishedRank: number | null; // 1 = 1st place, etc.
-  turnStartSquare: number;
-  rolledOneInEndgame: boolean;
-  rollsThisTurn: { value: number; used: boolean; bonus: boolean }[];
+  square: number; // 0 = off the board, waiting for a 1; 1..132 = on the board
 }
 
 export interface SnakeDef {
@@ -54,28 +53,6 @@ export interface LadderDef {
   top: number;
 }
 
-export interface DiceRollResult {
-  die1: 0 | 1 | 2 | 3;
-  die2: 0 | 1 | 2 | 3;
-  total: number; // 1, 2, 3, 4, 5, 6, or 12
-  isBonus: boolean;
-}
-
-export interface MoveResolution {
-  roll: DiceRollResult;
-  enteredBoard: boolean;
-  fromSquare: number;
-  landedSquare: number;
-  finalSquare: number;
-  wastedOvershoot: boolean;
-  snake: SnakeDef | null;
-  ladder: LadderDef | null;
-  grantBonusRoll: boolean;
-  usedRoll: boolean;
-  finishedNow: boolean;
-  message: string;
-}
-
 export interface GameHandle {
   state: {
     screen: ScreenMode;
@@ -83,8 +60,8 @@ export interface GameHandle {
     score: number;
     lives: number;
     currentPlayer: number;
-    players: { name: string; square: number; isAI: boolean; finishedRank: number | null }[];
-    lastRoll: DiceRollResult | null;
+    players: { name: string; color: string; square: number; isAI: boolean; finishedRank: number | null }[];
+    lastRoll: number | null;
     winner: string | null;
     [key: string]: unknown;
   };

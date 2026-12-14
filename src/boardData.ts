@@ -16,14 +16,21 @@ const X_LINES = [18.0, 119.5, 221.5, 323.5, 423.5, 525.0, 630.0, 733.0, 834.5, 9
 // 13 horizontal lines -> 12 rows (0..11 top to bottom)
 const Y_LINES = [189.5, 269.0, 369.5, 462.0, 558.5, 652.0, 744.0, 834.0, 921.5, 1009.0, 1096.0, 1185.0, 1269.0];
 
+// The 10 pawns of the 2D game, same ids so saved games and recordings load in both games.
+// Default order: Red, Blue, Green, Amber, Diamond, Pearl, Black, Violet, Pink, Lavender.
 export const PLAYER_PALETTES: PlayerPalette[] = [
   { id: 'red', name: 'Red', hex: '#d92b3a', emissiveHex: '#5a0c14', velvetHex: '#7d1824', cssColor: '#d92b3a' },
   { id: 'blue', name: 'Blue', hex: '#1e64e6', emissiveHex: '#0a2468', velvetHex: '#0e2d8a', cssColor: '#2570f5' },
   { id: 'green', name: 'Green', hex: '#1ea84c', emissiveHex: '#0a441e', velvetHex: '#125e2e', cssColor: '#24b556' },
-  { id: 'amber', name: 'Amber', hex: '#e69118', emissiveHex: '#5c3305', velvetHex: '#7a4508', cssColor: '#eb9921' },
-  { id: 'lavender', name: 'Lavender', hex: '#8b46d9', emissiveHex: '#351263', velvetHex: '#56218a', cssColor: '#9854e6' },
+  { id: 'honey', name: 'Amber', hex: '#e69118', emissiveHex: '#5c3305', velvetHex: '#7a4508', cssColor: '#eb9921' },
+  { id: 'diamond', name: 'Diamond', hex: '#d6f0fb', emissiveHex: '#3d5a66', velvetHex: '#2d5f73', cssColor: '#cfeefb' },
   { id: 'pearl', name: 'Pearl', hex: '#e6e0d2', emissiveHex: '#524b3d', velvetHex: '#2c4f59', cssColor: '#e8e2d5' },
+  { id: 'black', name: 'Black', hex: '#1c1c22', emissiveHex: '#08080c', velvetHex: '#2a2a30', cssColor: '#26262c' },
+  { id: 'violet', name: 'Violet', hex: '#8b46d9', emissiveHex: '#351263', velvetHex: '#56218a', cssColor: '#9854e6' },
+  { id: 'pink', name: 'Pink', hex: '#e0479a', emissiveHex: '#5c0f38', velvetHex: '#8a1f55', cssColor: '#ec5aa8' },
+  { id: 'lavender', name: 'Lavender', hex: '#b89be8', emissiveHex: '#46356a', velvetHex: '#5b4685', cssColor: '#c2a8f0' },
 ];
+export const PALETTE_BY_ID = new Map<string, PlayerPalette>(PLAYER_PALETTES.map((p) => [p.id, p]));
 
 /**
  * Exact 13 Snakes (head -> tail) from Paramapadham rules (p_03.png)
@@ -91,7 +98,7 @@ export function getSquareWorldPos(square: number, yOffset = 0): THREE.Vector3 {
  * Waiting position off the bottom-left edge of the board for coins not yet entered (square === 0).
  */
 export function getWaitingWorldPos(playerIndex: number, totalPlayers: number): THREE.Vector3 {
-  const spread = Math.min(totalPlayers, 6);
+  const spread = Math.min(totalPlayers, 7);
   const spacing = 0.82;
   const startX = -((spread - 1) * spacing) * 0.5 - 1.6;
   const x = startX + playerIndex * spacing;
