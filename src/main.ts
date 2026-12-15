@@ -219,14 +219,74 @@ class ParamapadhamGame {
         await this.wait(0.5);
         this.note = `💨 Past 122 — round wasted${e.to ? ', back to ' + e.to : ''}`;
       } else if (e.t === 'finish') {
-        this.audio.play('win_fanfare', 0.9);
         this.boardScene.triggerVictoryParticles();
-        this.hud.showBanner(`🏆 ${name} reached Paramapadham — ${ordinal(e.rank)}!`, 'ladder', 3500);
-        await this.wait(1.6);
+        await this.wait(0.5);
+        if (gen !== this.gen) return;
+        // celebration card: play waits here (computer players too) until Continue is tapped
+        await this.celebrate(i, e.rank);
       }
       if (gen !== this.gen) return;
       this.boardScene.coins.layoutAllResting(this.players);
     }
+  }
+
+  // ====================================================================== celebration card
+  private celebDone: (() => void) | null = null;
+  private celebT: number | undefined;
+
+  /** Celebration card for a player who has just finished: their pawn, name, place, confetti and a tune.
+   *  Resolves when Continue is tapped (during a replay it closes by itself after a moment). */
+  private celebrate(i: number, rank: number): Promise<void> {
+    const q = this.g.players[i];
+    const place = Math.max(1, rank || 1);
+    $('celebTitle').textContent = place === 1 ? 'Winner!' : 'Finished!';
+    const img = $('celebCoin') as HTMLImageElement;
+    const shot = this.boardScene.coins.snapshot(i);
+    const pal = PALETTE_BY_ID.get(q.color);
+    if (shot) {
+      img.src = shot;
+      img.style.display = '';
+      $('celebDot').style.display = 'none';
+    } else {
+      img.style.display = 'none';
+      const dot = $('celebDot');
+      dot.style.display = '';
+      dot.style.background = `radial-gradient(circle at 35% 30%, #fff8 0, ${pal ? pal.cssColor : '#d4a42a'} 45%, #0006 100%)`;
+    }
+    $('celebBadge').textContent = ['🥇', '🥈', '🥉'][place - 1] || '🏅';
+    $('celebName').textContent = q.name;
+    $('celebSub').textContent = `reaches Paramapadham in ${ordinal(place)} place` + (this.g.over ? ' · game over' : '');
+    const box = $('confetti');
+    box.innerHTML = '';
+    const COLS = ['#ffd24a', '#ff5a7a', '#4ac8ff', '#7dff8a', '#c78cff', '#ff9a3c', '#ffffff'];
+    for (let k = 0; k < 90; k++) {
+      const c = document.createElement('i');
+      const w = 6 + Math.random() * 8;
+      c.style.cssText =
+        `left:${Math.random() * 100}%;width:${w}px;height:${w * 0.5}px;background:${COLS[k % COLS.length]};` +
+        `animation-duration:${2.6 + Math.random() * 2.4}s;animation-delay:${-Math.random() * 4}s;` +
+        `--dx:${Math.round(Math.random() * 120 - 60)}px;--rot:${Math.round(Math.random() * 720 - 360)}deg`;
+      box.appendChild(c);
+    }
+    this.audio.duckMusic(place === 1 ? 6500 : 4500);
+    this.audio.play(place === 1 ? 'celebrate_first' : 'celebrate', 0.95);
+    vibrateLight(120);
+    this.hud.show('celebO');
+    window.setTimeout(() => ($('celebGo') as HTMLButtonElement).focus({ preventScroll: true }), 60);
+    return new Promise<void>((res) => {
+      this.celebDone = res;
+      window.clearTimeout(this.celebT);
+      if (this.replay) this.celebT = window.setTimeout(() => this.closeCelebrate(), 2800);
+    });
+  }
+
+  private closeCelebrate(): void {
+    window.clearTimeout(this.celebT);
+    this.hud.hide('celebO');
+    $('confetti').innerHTML = '';
+    const done = this.celebDone;
+    this.celebDone = null;
+    if (done) done();
   }
 
   // ====================================================================== turn flow (as the 2D game)
@@ -377,6 +437,7 @@ class ParamapadhamGame {
   /** Puts a new engine state on the board (new game, saved game, recording). */
   private newGameState(x: any): void {
     this.gen++;
+    if (this.celebDone || this.hud.shown('celebO')) this.closeCelebrate();
     this.busy = false;
     window.clearTimeout(this.aiT);
     this.boardScene.clearVictoryParticles();
@@ -756,6 +817,10 @@ class ParamapadhamGame {
       this.openSetup();
     });
     on('winClose', () => this.hud.hide('winO'));
+    on('celebGo', () => {
+      this.audio.unlock();
+      this.closeCelebrate();
+    }, false);
     // replay bar
     on('rPause', () => {
       this.R.paused = !this.R.paused;
@@ -902,6 +967,10 @@ class ParamapadhamGame {
         return this.armBack();
       }
       if (shown('askO')) return this.armBack(); // a question must be answered with the buttons
+      if (shown('celebO')) {
+        this.closeCelebrate();
+        return this.armBack();
+      }
       if (shown('confO')) {
         ($('confNo').style.display !== 'none' ? $('confNo') : $('confOk')).click();
         return this.armBack();

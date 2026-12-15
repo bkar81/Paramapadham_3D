@@ -9,7 +9,9 @@ export type SfxName =
   | 'snake_swallow'
   | 'win_fanfare'
   | 'turn_chime'
-  | 'ui_click';
+  | 'ui_click'
+  | 'celebrate'
+  | 'celebrate_first';
 
 const SFX_FILES: Record<SfxName, string> = {
   dice_roll: 'assets/audio/dice_roll.wav',
@@ -21,6 +23,8 @@ const SFX_FILES: Record<SfxName, string> = {
   win_fanfare: 'assets/audio/win_fanfare.wav',
   turn_chime: 'assets/audio/turn_chime.wav',
   ui_click: 'assets/audio/ui_click.wav',
+  celebrate: 'assets/audio/celebrate.mp3',
+  celebrate_first: 'assets/audio/celebrate_first.mp3',
 };
 
 export class AudioManager {
@@ -106,6 +110,18 @@ export class AudioManager {
     }
     return this.muted;
   }
+
+  /** Lowers the background music for a while (so a celebration tune can be heard), then brings it back. */
+  public duckMusic(ms: number): void {
+    const el = this.bgmEl;
+    if (!el) return;
+    el.volume = 0.05;
+    window.clearTimeout(this.duckTimer);
+    this.duckTimer = window.setTimeout(() => {
+      el.volume = 0.24;
+    }, ms);
+  }
+  private duckTimer = 0;
 
   public play(name: SfxName, volume = 0.78, playbackRate = 1.0): void {
     if (this.muted || !this.unlocked || !this.ctx) return;

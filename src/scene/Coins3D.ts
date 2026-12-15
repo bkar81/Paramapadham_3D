@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   BOARD_SURFACE_Y,
@@ -67,6 +68,7 @@ export class Coins3DManager {
       this.group.remove(this.group.children[0]);
     }
     this.coins = [];
+    this.shots.clear();
 
     const source = this.templateScene ?? this.createFallbackCoin();
     const coinScale = 0.54;
@@ -135,6 +137,61 @@ export class Coins3DManager {
     }
 
     this.layoutAllResting(players);
+  }
+
+  private shotRenderer: THREE.WebGLRenderer | null = null;
+  private shots = new Map<number, string>();
+
+  /** A picture of a player's own 3D pawn (for the celebration card). Made once per pawn, then reused. */
+  public snapshot(playerIndex: number): string {
+    const coin = this.getCoin(playerIndex);
+    if (!coin) return '';
+    const key = playerIndex;
+    const cached = this.shots.get(key);
+    if (cached) return cached;
+    try {
+      if (!this.shotRenderer) {
+        this.shotRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+        this.shotRenderer.setPixelRatio(1);
+        this.shotRenderer.setSize(320, 400, false);
+        this.shotRenderer.outputColorSpace = THREE.SRGBColorSpace;
+        this.shotRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.shotRenderer.toneMappingExposure = 1.15;
+      }
+      const r = this.shotRenderer;
+      const scene = new THREE.Scene();
+      const pmrem = new THREE.PMREMGenerator(r);
+      const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environment = env;
+      scene.add(new THREE.HemisphereLight(0xfff5de, 0x3b2212, 1.3));
+      const key1 = new THREE.DirectionalLight(0xfff0cf, 2.2);
+      key1.position.set(2, 4, 3);
+      scene.add(key1);
+      const rim = new THREE.DirectionalLight(0xffcb78, 1.0);
+      rim.position.set(-3, 2, -2);
+      scene.add(rim);
+      const model = coin.model.clone(true);
+      model.position.set(0, 0, 0);
+      model.rotation.set(0, 0.5, 0);
+      model.scale.setScalar(1);
+      scene.add(model);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const centre = box.getCenter(new THREE.Vector3());
+      const cam = new THREE.PerspectiveCamera(30, 320 / 400, 0.01, 100);
+      const dist = (Math.max(size.y, size.x * 1.25) / 2 / Math.tan((30 * Math.PI) / 360)) * 1.0;
+      cam.position.set(centre.x, centre.y + size.y * 0.18, centre.z + dist);
+      cam.lookAt(centre);
+      r.setClearColor(0x000000, 0);
+      r.render(scene, cam);
+      const url = r.domElement.toDataURL('image/png');
+      env.dispose();
+      pmrem.dispose();
+      this.shots.set(key, url);
+      return url;
+    } catch {
+      return '';
+    }
   }
 
   public setActivePlayer(index: number): void {

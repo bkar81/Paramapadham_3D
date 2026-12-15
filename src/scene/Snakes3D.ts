@@ -10,7 +10,7 @@ export interface Snake3DInstance {
   bodyGeo: THREE.BufferGeometry;
   headGroup: THREE.Group;
   jawGroup: THREE.Group;
-  tongueMesh: THREE.Mesh;
+  tongueMesh: THREE.Object3D;
   // Precomputed tubular frame data for fast real-time swallowing bulge deformation
   tubularSegs: number;
   radialSegs: number;
@@ -84,6 +84,121 @@ function createSnakeScaleTexture(primaryHex: number, secondaryHex: number, belly
   tex.repeat.set(9, 1);
   tex.anisotropy = 4;
   return tex;
+}
+
+/**
+ * Skin for the head: top half of the picture is the crown (seen from above, snout at the top),
+ * bottom half is the pale underside of the jaw.
+ */
+function createSnakeHeadTexture(primaryHex: number, secondaryHex: number, bellyHex: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const p = new THREE.Color(primaryHex);
+  const dark = p.clone().multiplyScalar(0.62);
+  const sec = new THREE.Color(secondaryHex);
+  const belly = new THREE.Color(bellyHex);
+  const hex = (col: THREE.Color) => '#' + col.getHexString();
+
+  // underside
+  ctx.fillStyle = hex(belly);
+  ctx.fillRect(0, 128, 256, 128);
+  ctx.strokeStyle = 'rgba(40,25,10,0.25)';
+  ctx.lineWidth = 1.2;
+  for (let y = 136; y < 256; y += 9) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(256, y);
+    ctx.stroke();
+  }
+
+  // crown: darker along the middle, lighter towards the lips
+  const g = ctx.createLinearGradient(0, 0, 256, 0);
+  g.addColorStop(0, hex(belly));
+  g.addColorStop(0.07, hex(p));
+  g.addColorStop(0.5, hex(dark));
+  g.addColorStop(0.93, hex(p));
+  g.addColorStop(1, hex(belly));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 128);
+
+  // dark stripe from the eye back to the jaw on each side, edged with the accent colour
+  for (const x of [34, 222]) {
+    ctx.fillStyle = hex(sec);
+    ctx.globalAlpha = 0.85;
+    ctx.fillRect(x - 11, 34, 22, 94);
+    ctx.fillStyle = hex(dark.clone().multiplyScalar(0.7));
+    ctx.globalAlpha = 1;
+    ctx.fillRect(x - 6, 30, 12, 98);
+  }
+  // V mark on the back of the head
+  ctx.strokeStyle = hex(sec);
+  ctx.lineWidth = 9;
+  ctx.globalAlpha = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(70, 124);
+  ctx.lineTo(128, 70);
+  ctx.lineTo(186, 124);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // small scales behind, big plates on the snout
+  ctx.strokeStyle = 'rgba(15,8,2,0.35)';
+  ctx.lineWidth = 1;
+  for (let row = 0; row < 7; row++) {
+    const y = 128 - row * 8;
+    for (let x = (row % 2) * 5; x < 256; x += 10) {
+      ctx.beginPath();
+      ctx.arc(x, y, 5.5, Math.PI, 0);
+      ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = 'rgba(15,8,2,0.45)';
+  ctx.lineWidth = 1.6;
+  const plates: [number, number, number, number][] = [
+    [96, 52, 64, 26], [100, 26, 56, 22], [108, 4, 40, 18], [70, 48, 24, 30], [162, 48, 24, 30],
+  ];
+  for (const [x, y, w, h] of plates) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 6);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * Sculpted snake head: wide at the jaw, narrowing to a rounded snout, flat chin, brow ridges.
+ * +Z is forward. UVs map the skin from above (back pattern on top, belly colour underneath).
+ */
+function createHeadGeometry(len: number, wid: number, hgt: number): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(1, 48, 32);
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const f = (v.z + 1) / 2; // 0 back .. 1 snout
+    const taper = 1 - 0.58 * Math.pow(f, 1.05);
+    const cheeks = 1 + 0.14 * Math.exp(-Math.pow((f - 0.3) / 0.18, 2));
+    const x = v.x * wid * taper * cheeks;
+    let y = v.y * hgt * (1 - 0.4 * Math.pow(f, 1.3));
+    if (y > 0) y = hgt * (1 - 0.4 * Math.pow(f, 1.3)) * Math.pow(v.y, 0.75) * 0.92; // flatter crown
+    else y *= 0.75;
+    y += Math.max(0, v.y) * hgt * 0.3 * Math.exp(-Math.pow((f - 0.64) / 0.12, 2)) * Math.pow(Math.abs(v.x), 2);
+    const z = v.z * len;
+    pos.setXYZ(i, x, y, z);
+    const side = Math.max(-1, Math.min(1, v.x)); // -1 right .. 1 left
+    const across = (side + 1) / 2;
+    // crown in the top half of the picture (snout at the top), underside in the bottom half
+    uv.setXY(i, across, v.y >= 0 ? 0.5 + 0.5 * f : 0.5 - 0.5 * f);
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
 
 export class Snakes3DManager {
@@ -206,114 +321,85 @@ export class Snakes3DManager {
     bodyMesh.receiveShadow = true;
     snakeGroup.add(bodyMesh);
 
-    // Sculpted 3D Head + Cobra Hood + Articulated Swallowing Jaw
+    // Sculpted snake head (no hood) + swallowing jaw
     const headGroup = new THREE.Group();
     const headBasePos = spinePoints[0].clone();
     headGroup.position.copy(headBasePos);
+    const neckTangent = new THREE.Vector3().subVectors(spinePoints[0], spinePoints[2]);
+    neckTangent.y = 0;
+    neckTangent.normalize();
+    headGroup.rotation.y = Math.atan2(neckTangent.x, neckTangent.z);
+    headGroup.rotation.x = -0.06; // nose a little up
 
-    // Face forward opposite to initial neck tangent (looking slightly upward/outward)
-    const neckTangent = new THREE.Vector3().subVectors(spinePoints[0], spinePoints[2]).normalize();
-    const yaw = Math.atan2(neckTangent.x, neckTangent.z);
-    headGroup.rotation.y = yaw;
+    // sized to the neck so the head is just a little wider than the body behind it
+    const hs = def.hooded ? 1.38 : 1.0; // follows the neck thickness
+    const L = 0.16 * hs, Wd = 0.108 * hs, Hh = 0.08 * hs;
 
-    const headScale = def.hooded ? 1.28 : 0.94;
+    const headSkin = createSnakeHeadTexture(def.colorPrimary, def.colorSecondary, def.bellyColor);
+    const headMat = new THREE.MeshStandardMaterial({ map: headSkin, roughness: 0.32, metalness: 0.14 });
+    const head = new THREE.Mesh(createHeadGeometry(L, Wd, Hh), headMat);
+    head.position.set(0, -0.004 * hs, L * 0.42);
+    head.castShadow = true;
+    headGroup.add(head);
 
-    const headMat = new THREE.MeshStandardMaterial({
-      color: def.colorPrimary,
-      roughness: 0.32,
-      metalness: 0.18,
-    });
-    const accentMat = new THREE.MeshStandardMaterial({
-      color: def.colorSecondary,
-      roughness: 0.38,
-      metalness: 0.25,
-    });
-    const mouthInnerMat = new THREE.MeshStandardMaterial({
-      color: 0x7a121b,
-      roughness: 0.65,
-    });
-
-    // Upper skull / snout
-    const skullGeo = new THREE.SphereGeometry(0.15 * headScale, 16, 12);
-    skullGeo.scale(1.08, 0.65, 1.48);
-    const skull = new THREE.Mesh(skullGeo, headMat);
-    skull.position.set(0, 0.045 * headScale, 0.08 * headScale);
-    skull.castShadow = true;
-    headGroup.add(skull);
-
-    // Inner crimson mouth cavity (visible when jaw opens to swallow!)
-    const cavityGeo = new THREE.SphereGeometry(0.11 * headScale, 12, 10);
-    cavityGeo.scale(0.95, 0.55, 1.15);
+    // red mouth inside, and the lower jaw that opens to swallow a coin
+    const mouthInnerMat = new THREE.MeshStandardMaterial({ color: 0x7a121b, roughness: 0.65 });
+    const cavityGeo = new THREE.SphereGeometry(1, 16, 10);
+    cavityGeo.scale(Wd * 0.42, Hh * 0.22, L * 0.62);
     const cavity = new THREE.Mesh(cavityGeo, mouthInnerMat);
-    cavity.position.set(0, 0.01 * headScale, 0.07 * headScale);
+    cavity.position.set(0, -0.01 * hs, L * 0.42);
     headGroup.add(cavity);
-
-    // Articulated Lower Jaw pivot
     const jawGroup = new THREE.Group();
-    jawGroup.position.set(0, -0.01 * headScale, 0.0);
-    const jawGeo = new THREE.SphereGeometry(0.12 * headScale, 14, 10);
-    jawGeo.scale(0.95, 0.42, 1.38);
-    const jawMesh = new THREE.Mesh(jawGeo, accentMat);
-    jawMesh.position.set(0, -0.02 * headScale, 0.09 * headScale);
+    jawGroup.position.set(0, -0.008 * hs, 0);
+    const jawMat = new THREE.MeshStandardMaterial({ color: def.bellyColor, roughness: 0.4 });
+    const jawGeo = new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5);
+    jawGeo.scale(Wd * 0.82, Hh * 0.4, L * 0.92);
+    const jawMesh = new THREE.Mesh(jawGeo, jawMat);
+    jawMesh.position.set(0, -0.006 * hs, L * 0.45);
     jawGroup.add(jawMesh);
-
-    // Two tiny pearly fangs on upper jaw
-    const fangGeo = new THREE.ConeGeometry(0.014 * headScale, 0.065 * headScale, 6);
-    const fangMat = new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.25 });
-    for (const sx of [-0.065, 0.065]) {
-      const fang = new THREE.Mesh(fangGeo, fangMat);
-      fang.rotation.x = Math.PI;
-      fang.position.set(sx * headScale, -0.005 * headScale, 0.18 * headScale);
-      headGroup.add(fang);
-    }
     headGroup.add(jawGroup);
 
-    // Glowing golden/amber eyes
-    const eyeMat = new THREE.MeshStandardMaterial({
-      color: 0xffd026,
-      emissive: 0x9c4800,
-      emissiveIntensity: 0.6,
-      roughness: 0.15,
-    });
-    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0a0604 });
-    const eyeGeo = new THREE.SphereGeometry(0.032 * headScale, 10, 8);
-    const pupilGeo = new THREE.SphereGeometry(0.016 * headScale, 8, 6);
-    for (const sx of [-0.095, 0.095]) {
+    // amber eyes with a black slit pupil
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xf2c21a, emissive: 0x6a3a00, emissiveIntensity: 0.35, roughness: 0.1 });
+    const pupilMat = new THREE.MeshStandardMaterial({ color: 0x050302, roughness: 0.1 });
+    const eyeGeo = new THREE.SphereGeometry(0.013 * hs, 16, 12);
+    const pupilGeo = new THREE.SphereGeometry(0.0145 * hs, 12, 10);
+    pupilGeo.scale(0.3, 0.85, 0.3);
+    for (const sx of [-1, 1]) {
       const eye = new THREE.Mesh(eyeGeo, eyeMat);
-      eye.position.set(sx * headScale, 0.08 * headScale, 0.11 * headScale);
+      eye.position.set(sx * Wd * 0.5, Hh * 0.42, L * 0.72);
       headGroup.add(eye);
-
       const pupil = new THREE.Mesh(pupilGeo, pupilMat);
-      pupil.position.set(sx * headScale * 1.12, 0.082 * headScale, 0.132 * headScale);
+      pupil.position.set(sx * (Wd * 0.5 + 0.008 * hs), Hh * 0.43, L * 0.75);
+      pupil.rotation.y = sx * 0.9;
       headGroup.add(pupil);
     }
-
-    // Flared Cobra Hood for major serpents (106->1, 75->10, 59->8)
-    if (def.hooded) {
-      const hoodGeo = new THREE.SphereGeometry(0.27, 18, 12);
-      hoodGeo.scale(1.18, 0.24, 1.35);
-      const hood = new THREE.Mesh(hoodGeo, accentMat);
-      hood.position.set(0, -0.02, -0.14);
-      hood.rotation.x = 0.28;
-      hood.castShadow = true;
-      headGroup.add(hood);
-
-      // Traditional spectacle markings on cobra hood
-      const markGeo = new THREE.TorusGeometry(0.055, 0.014, 8, 16);
-      const markMat = new THREE.MeshStandardMaterial({ color: 0x3b1808, roughness: 0.5 });
-      for (const sx of [-0.11, 0.11]) {
-        const mark = new THREE.Mesh(markGeo, markMat);
-        mark.rotation.x = Math.PI / 2 + 0.28;
-        mark.position.set(sx, 0.04, -0.14);
-        headGroup.add(mark);
-      }
+    // nostrils
+    const nosGeo = new THREE.SphereGeometry(0.0032 * hs, 8, 6);
+    for (const sx of [-1, 1]) {
+      const n = new THREE.Mesh(nosGeo, pupilMat);
+      n.position.set(sx * 0.013 * hs, Hh * 0.2, L * 1.33);
+      headGroup.add(n);
     }
 
-    // Forked crimson tongue
-    const tongueGeo = new THREE.BoxGeometry(0.022 * headScale, 0.008 * headScale, 0.18 * headScale);
-    const tongueMat = new THREE.MeshBasicMaterial({ color: 0xe61c2e });
-    const tongueMesh = new THREE.Mesh(tongueGeo, tongueMat);
-    tongueMesh.position.set(0, 0.008 * headScale, 0.25 * headScale);
+    // forked red tongue
+    const tongueMat = new THREE.MeshStandardMaterial({ color: 0xd0142a, roughness: 0.45 });
+    const tongueMesh = new THREE.Group();
+    const stemGeo = new THREE.CylinderGeometry(0.005, 0.006, 0.1, 6);
+    stemGeo.rotateX(Math.PI / 2);
+    stemGeo.translate(0, 0, 0.05);
+    tongueMesh.add(new THREE.Mesh(stemGeo, tongueMat));
+    const forkGeo = new THREE.CylinderGeometry(0.0025, 0.0045, 0.05, 6);
+    forkGeo.rotateX(Math.PI / 2);
+    forkGeo.translate(0, 0, 0.025);
+    for (const sx of [-1, 1]) {
+      const fk = new THREE.Mesh(forkGeo, tongueMat);
+      fk.position.set(0, 0, 0.095);
+      fk.rotation.y = sx * 0.38;
+      tongueMesh.add(fk);
+    }
+    tongueMesh.position.set(0, -0.012 * hs, L * 1.3);
+    tongueMesh.scale.setScalar(hs);
     headGroup.add(tongueMesh);
 
     snakeGroup.add(headGroup);
@@ -401,7 +487,7 @@ export class Snakes3DManager {
     inst.bulgeT = bulgeT;
     inst.bulgeStrength = bulgeStrength;
     inst.jawOpen = jawOpen;
-    inst.jawGroup.rotation.x = jawOpen * 1.15; // Wide open gulping jaw!
+    inst.jawGroup.rotation.x = jawOpen * 0.9; // Wide open gulping jaw!
     this.updateSnakeBodyGeometry(inst);
   }
 
@@ -426,10 +512,10 @@ export class Snakes3DManager {
       const showTongue = flickCycle < 0.35 && inst.jawOpen < 0.1;
       inst.tongueMesh.visible = showTongue;
       if (showTongue) {
-        inst.tongueMesh.scale.z = 0.65 + 0.55 * Math.sin(flickCycle * Math.PI * 12);
+        inst.tongueMesh.scale.z = inst.tongueMesh.scale.x * (0.7 + 0.3 * Math.sin(flickCycle * Math.PI * 12));
       }
       // Keep jaw angle synced
-      inst.jawGroup.rotation.x = inst.jawOpen * 1.15;
+      inst.jawGroup.rotation.x = inst.jawOpen * 0.9;
     }
   }
 }
